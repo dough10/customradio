@@ -140,7 +140,7 @@ module.exports = async (app, register) => {
   /**
    * stops any database process
    */
-  app.get('/stop', stop);
+  app.post('/stop', stop);
 
   /**
    * get a list of shady fuckers

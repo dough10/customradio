@@ -8,6 +8,8 @@ import raf from "./raf.js";
 import { updateTexts } from "./updateTexts.js";
 import formatNumber from "./formatNumber.js";
 import msToHhMmSs from "../../../../src/util/msToHhMmSs.js";
+import post_options from "./post_options.js";
+
 
 function nextScheduledUpdate() {
   const now = new Date();
@@ -355,7 +357,7 @@ export default class UpdateUIManager {
 
   async #requestStop() {
     try {
-      const res = await fetch('/stop');
+      const res = await fetch('/stop', post_options());
       if (!res.ok) throw new Error('API failure');
       const { message, stopping } = await res.json();
       new Toast(message);
