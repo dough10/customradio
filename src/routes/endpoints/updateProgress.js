@@ -1,3 +1,4 @@
+const UserData = require('../../model/UserData.js');
 const { updater, scraper, uptime, userData } = require('../../services.js');
 const isAdmin = require('../../util/isAdmin.js');
 
@@ -43,7 +44,7 @@ module.exports = (req, res) => {
   res.flushHeaders();
 
   sendUptime()
-  userData.on('user:change', sendUserData);
+  userData.on(UserData.EVENTS.CHANGE, sendUserData);
 
   const intervals = [
     {
@@ -63,7 +64,7 @@ module.exports = (req, res) => {
 
   req.on('close', () => {
     intervals.forEach(clearInterval);
-    userData.off('user:change', sendUserData);
+    userData.off(UserData.EVENTS.CHANGE, sendUserData);
     for (const ev of events) {
       updater.off(ev, sendUpdate);
       scraper.off(ev, sendScrape);
