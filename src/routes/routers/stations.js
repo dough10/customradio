@@ -38,12 +38,12 @@ router.get('/topGenres', topGenres);
 /** 
  * Endpoint to begin updating the database.
  */
-router.get('/update', update);
+router.post('/update', update);
 
 /**
  * Endpoint to test icecastdb scrape
  */
-router.get('/scrape', scrape);
+router.post('/scrape', scrape);
 
 /**
  * view duplicates

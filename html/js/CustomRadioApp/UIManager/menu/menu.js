@@ -8,6 +8,7 @@ import raf from '../../utils/raf.js';
 import sleep from '../../utils/sleep.js';
 import txtDownloadUrl from '../../utils/txtDownloadUrl.js';
 import { qs } from '../../utils/querySelectors.js';
+import post_options from '../../utils/post_options.js';
 
 const em = new EventManager();
 
@@ -71,7 +72,8 @@ const buttons = [
 ];
 
 for (const { el, handler } of buttons) {
-  if (el) em.add(el, EventManager.types.click, handler, true, NAMESPACE.menuButton);
+  if (!el) return;
+  em.add(el, EventManager.types.click, handler, true, NAMESPACE.menuButton);
 }
 
 /**
@@ -131,7 +133,7 @@ async function close() {
  */
 async function run(cmd) {
   try {
-    const res = await fetch(cmd);
+    const res = await fetch(cmd, post_options());
     if (!res.ok) throw new Error('api failure');
     const { message } = await res.json();
     new Toast(message);
