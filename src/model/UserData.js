@@ -3,7 +3,7 @@ const DbCon = require('./DbCon.js');
 module.exports = class UserData extends DbCon {
   static EVENTS = {
     CHANGE: 'user:change'
-  }
+  };
 
   get schema() {
     return [
