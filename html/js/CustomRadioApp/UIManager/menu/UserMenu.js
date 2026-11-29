@@ -250,10 +250,10 @@ export default class UserMenu {
       $bd.remove();
     };
     this.#em.add($bd, EventManager.types.transitionend, _ => cleanup(), null, NAMESPACE.backdropClick);
-    timeoutID = setTimeout(() => cleanup(), 300);
     await raf();
     this.#userMenu.removeAttribute('open');
     $bd.removeAttribute('visible');
+    timeoutID = setTimeout(() => cleanup(), 300);
   }
 
   destroy() {
