@@ -72,7 +72,7 @@ const buttons = [
 ];
 
 for (const { el, handler } of buttons) {
-  if (!el) return;
+  if (!el) continue;
   em.add(el, EventManager.types.click, handler, true, NAMESPACE.menuButton);
 }
 

@@ -2,7 +2,10 @@ import EventManager from '../../EventManager/EventManager.js';
 import Toast from '../../Toast/Toast.js';
 import DupDialog from '../dialogs/DupDialog.js';
 
-import { qs } from '../../utils/querySelectors.js';
+import sleep from '../../utils/sleep.js';
+import raf from '../../utils/raf.js';
+import post_options from '../../utils/post_options.js';
+import { qs, qsAll } from '../../utils/querySelectors.js';
 
 const NAMESPACE = {
   backdropClick: 'backdrop-click',
@@ -36,7 +39,7 @@ function userImage({ picture }, size) {
  */
 async function run(cmd) {
   try {
-    const res = await fetch(cmd);
+    const res = await fetch(cmd, post_options());
     if (!res.ok) throw new Error('api failure');
     const { message } = await res.json();
     new Toast(message);
@@ -80,11 +83,17 @@ function dashboard() {
   }
 }
 
-export default class UserManu {
+export default class UserMenu {
   #em = new EventManager();
 
   #shareButton;
   #userMenuButton;
+  #userAvatar;
+  #firstname;
+  #lastname;
+  #shareInput;
+  #dupDialog;
+  #userMenu;
 
   constructor({
     userMenuButton,
@@ -97,17 +106,34 @@ export default class UserManu {
     updateButton,
     scrapeButton,
     shareButton,
-    dashboardButton
+    dashboardButton,
+    userAvatar,
+    firstname,
+    lastname,
+    shareInput
   }) {
     const required = [
       userMenu,
       userMenuButton,
+      userAvatar,
+      firstname,
+      lastname
     ];
+
     if (required.some(el => !el)) {
       throw new Error("Initialization failed — missing Menu DOM elements.");
     }
+
+    this.#userMenu = userMenu;
     this.#shareButton = shareButton;
     this.#userMenuButton = userMenuButton;
+    this.#userAvatar = userAvatar;
+    this.#firstname = firstname;
+    this.#lastname = lastname;
+    this.#shareInput = shareInput;
+
+    this.#dupDialog = new DupDialog('#duplicates');
+
     const buttons = [
       {
         el: loginButton,
@@ -126,19 +152,33 @@ export default class UserManu {
         fn: _ => redirect('/alerts/add')
       }, {
         el: dupButton,
-        fn: _ => openDuplicates()
+        fn: _ => this.#openDuplicates()
       }, {
         el: updateButton,
         fn: _ => run('/stations/update')
       }, {
         el: scrapeButton,
         fn: _ => run('/stations/scrape')
+      }, {
+        el: userMenuButton,
+        fn: () => this.open()
       }
     ];
 
-    for (const { el, fn } of buttons) {
-      if (el) continue;
+    const menuButtons = [...qsAll('.menu-button')].map(el => ({
+      el,
+      fn: () => this.close()
+    }));
+
+    for (const { el, fn } of [...buttons, ...menuButtons]) {
+      if (!el) continue;
       this.#em.add(el, EventManager.types.click, fn, true, NAMESPACE.menuButton);
+    }
+
+    try {
+      this.loadUser(window.user);
+    } catch(e) {
+      throw new Error(`Failed to load inital user data: ${e}`);
     }
   }
 
@@ -148,18 +188,76 @@ export default class UserManu {
     const small = userImage(user, 24);
     const big = userImage(user, 70);
 
-    if (big) qs(selectors.userAvatar).replaceChildren(big);
+    if (big) this.#userAvatar.replaceChildren(big);
     if (small) this.#userMenuButton.replaceChildren(small);
 
-    qs(selectors.firstname).textContent = user.firstName;
-    qs(selectors.lastname).textContent = user.lastName;
+    this.#firstname.textContent = user.firstName;
+    this.#lastname.textContent = user.lastName;
 
-    const input = qs(selectors.shareInput);
-    if (input) input.value = txtDownloadUrl();
+    if (!this.#shareInput) return;
+    this.#shareInput.value = txtDownloadUrl();
   }
 
-  #loadShareButton() {
+  #openDuplicates() {
+    this.#dupDialog.open();
+  }
+
+  loadShareButton() {
     this.#shareButton.style.display = 'flex';
   }
 
+  /**
+   * Toggles the user menu open/close state
+   *
+   * @function
+   * 
+   * @param {Event} ev
+   * @returns {void}
+   */
+  async open(ev) {
+    if (qs('.backdrop')) return;
+    const $backdrop = document.createElement('div');
+    $backdrop.classList.add('backdrop');
+    this.#em.add($backdrop, EventManager.types.click, _ => this.close(), null, NAMESPACE.backdropClick);
+    document.body.appendChild($backdrop);
+
+    const { top } = this.#userMenuButton.getBoundingClientRect();
+    const left = 8;
+    this.#userMenu.style.top = `${top + 8}px`;
+    this.#userMenu.style.left = `${left}px`;
+    await sleep(20);
+    await raf();
+    $backdrop.setAttribute('visible', true);
+    this.#userMenu.setAttribute('open', true);
+  }
+
+
+  /**
+   * Closes the user menu
+   * 
+   * @function
+   * 
+   * @returns {void}
+   */
+  async close() {
+    const $bd = qs('.backdrop');
+    if (!$bd) return;
+    let timeoutID = null;
+    const cleanup = () => {
+      if (timeoutID) clearTimeout(timeoutID);
+      if (!$bd) return;
+      this.#em.removeByNamespace(NAMESPACE.backdropClick);
+      $bd.remove();
+    };
+    this.#em.add($bd, EventManager.types.transitionend, _ => cleanup(), null, NAMESPACE.backdropClick);
+    timeoutID = setTimeout(() => cleanup(), 300);
+    await raf();
+    this.#userMenu.removeAttribute('open');
+    $bd.removeAttribute('visible');
+  }
+
+  destroy() {
+    this.#em.removeAll();
+    this.#dupDialog.destroy();
+  }
 }

@@ -9,10 +9,9 @@ import CollapsingHeader from './CustomRadioApp/UIManager/CollapsingHeader/Collap
 import UpdateUIManager from './CustomRadioApp/utils/UpdateUIManager.js';
 import FrontendLog from './CustomRadioApp/utils/FrondEndLog.js';
 import RequestLog from './CustomRadioApp/utils/RequestLog.js';
+import UserMenu from './CustomRadioApp/UIManager/menu/UserMenu.js';
 
-import userMenu from './CustomRadioApp/UIManager/menu/menu.js';
-
-import { qs, qsAll } from './CustomRadioApp/utils/querySelectors.js';
+import { qs } from './CustomRadioApp/utils/querySelectors.js';
 
 const em = new EventManager();
 
@@ -20,28 +19,7 @@ let header;
 let logz;
 let updateUI;
 let requestLog;
-
-function loadUserMenu() {
-  userMenu.loadUser(window.user);
-  const listeners = [
-    {
-      el: qs('#login'),
-      type: EventManager.types.click,
-      fn: () => userMenu.open()
-    }
-  ];
-
-  const menuButtons = [...qsAll('.menu-button')].map(el => ({
-    el,
-    type: EventManager.types.click,
-    fn: () => userMenu.close()
-  }));
-
-  for (const { el, type, fn } of [...listeners, ...menuButtons]) {
-    if (em.add(el, type, fn) < 0) 
-      throw new Error(`Failed adding ${type} listener for: ${el.id || el.className}`);
-  }
-}
+let userMenu;
 
 function loaded() {
   document.title = `Dashboard ${location.host}`;
@@ -52,7 +30,23 @@ function loaded() {
     login: qs('#login')
   });
  
-  loadUserMenu();
+  userMenu = new UserMenu({
+    userMenu: qs('nav'),
+    userMenuButton: qs('#login'),
+    loginButton: qs('nav>button[title="login"]'),
+    logoutButton: qs('nav>button[title="logout"]'),
+    signupButton: qs('nav>button[title="signup"]'),
+    addAlertButton: qs('button[title="alert"]'),
+    dupButton: qs('button[title="duplicates"]'),
+    updateButton: qs('button[title="update"]'),
+    scrapeButton: qs('button[title="scrape"]'),
+    shareButton: qs('nav>button[title="share"]'),
+    dashboardButton: qs('button[title="dashboard"]'),
+    userAvatar: qs('nav>header>.avatar-wrapper'),
+    firstname: qs('.firstname'),
+    lastname: qs('.lastname'),
+    shareInput: qs('#linkshare-input')
+  });
   
   updateUI = new UpdateUIManager({
     updateCard: qs('#updates'),
@@ -80,6 +74,7 @@ function dispose() {
   em.removeAll();
 
   header.destroy();
+  userMenu.destroy();
   updateUI.destroy();
   logz.destroy();
   requestLog.destroy();
