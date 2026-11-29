@@ -36,15 +36,15 @@ function loaded() {
     loginButton: qs('nav>button[title="login"]'),
     logoutButton: qs('nav>button[title="logout"]'),
     signupButton: qs('nav>button[title="signup"]'),
-    addAlertButton: qs('button[title="alert"]'),
-    dupButton: qs('button[title="duplicates"]'),
-    updateButton: qs('button[title="update"]'),
-    scrapeButton: qs('button[title="scrape"]'),
+    addAlertButton: qs('nav>button[title="alert"]'),
+    dupButton: qs('nav>button[title="duplicates"]'),
+    updateButton: qs('nav>button[title="update"]'),
+    scrapeButton: qs('nav>button[title="scrape"]'),
     shareButton: qs('nav>button[title="share"]'),
-    dashboardButton: qs('button[title="dashboard"]'),
+    dashboardButton: qs('nav>button[title="dashboard"]'),
     userAvatar: qs('nav>header>.avatar-wrapper'),
-    firstname: qs('.firstname'),
-    lastname: qs('.lastname'),
+    firstname: qs('nav>header>.firstname'),
+    lastname: qs('nav>header>.lastname'),
     shareInput: qs('#linkshare-input')
   });
   
