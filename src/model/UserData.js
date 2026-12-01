@@ -33,7 +33,7 @@ module.exports = class UserData extends DbCon {
    * emits a "user change" event
    */
   async #emitChange() {
-    this.emit('user:change', await this.stats());
+    this.emit(UserData.EVENTS.CHANGE, await this.stats());
   }
 
   /**
