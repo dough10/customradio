@@ -74,7 +74,8 @@ const sensitivePaths = [
   'tar',
   'gz',
   'rar',
-  '7z'
+  '7z',
+  'debug'
 ];
 
 module.exports = path => sensitivePaths.some(sensitive => path.includes(sensitive));
