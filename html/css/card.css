@@ -6,56 +6,57 @@
   border-radius: 5px;
   padding: 16px;
   margin: 8px auto;
+  position: relative;
 }
 
 .card:last-of-type {
   margin-bottom: 150px;
 }
 
-.card>div {
+.card > div {
   display: flex;
   flex-direction: row;
   justify-content: space-between;
   margin-bottom: 2px;
 }
 
-.card>div>span>span:first-of-type {
+.card > div > span > span:first-of-type {
   font-weight: bold;
   margin-right: 8px;
   color: var(--pop-color, #333333);
 }
 
-.card>div>span>span:last-of-type {
+.card > div > span > span:last-of-type {
   font-size: 14px;
 }
 
-.stats>div>h4 {
+.stats > div > h4 {
   text-align: center;
   margin-top: 8px;
 }
 
-.stats>div>div {
+.stats > div > div {
   display: flex;
   justify-content: space-between;
 }
 
-.stats>div>div>span:first-of-type {
+.stats > div > div > span:first-of-type {
   font-weight: bold;
   margin-right: 74px;
   color: var(--pop-color, #333333);
 }
 
-.stats>div>div>span:last-of-type {
+.stats > div > div > span:last-of-type {
   font-size: 14px;
 }
 
-.card>div>span {
+.card > div > span {
   font-size: 14px;
   align-items: center;
   display: flex;
 }
 
-.stats>div>span {
+.stats > div > span {
   font-size: 14px;
 }
 
