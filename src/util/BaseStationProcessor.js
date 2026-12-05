@@ -71,6 +71,7 @@ class BaseStationProcessor extends EventEmitter {
     this.concurrency = options.concurrency || DEFAULT_CONCURRENCY;
     this.scrapeTimeout = options.scrapeTimeout || DEFAULT_SCRAPE_TIMEOUT;
     this.stationTimeout = options.stationTimeout || DEFAULT_STATION_TIMEOUT;
+    this.emitRate = options.emitRate || DEFAULT_EMIT_RATE;
 
     this.stopping = false;
 
@@ -241,12 +242,7 @@ class BaseStationProcessor extends EventEmitter {
     this.#running = true;
     this.#reset();
 
-    const cleanupIntervals = setIntervals([
-      {
-        fn: () => this.emitProgress(),
-        timer: DEFAULT_EMIT_RATE
-      }
-    ]);
+    let cleanupIntervals;
 
     try {
       await this.initialize();
@@ -267,6 +263,13 @@ class BaseStationProcessor extends EventEmitter {
         time: this.startTime,
         ...this.memoryUsage
       });
+
+      cleanupIntervals = setIntervals([
+        {
+          fn: () => this.emitProgress(),
+          timer: this.emitRate
+        }
+      ]);
 
       for (let batch = 0; batch < parts; batch++) {
         if (this.stopping) {
@@ -339,7 +342,7 @@ class BaseStationProcessor extends EventEmitter {
       this.#running = false;
       try {
         await this.cleanup();
-        cleanupIntervals();
+        if (cleanupIntervals) cleanupIntervals();
       } catch (err) {
         this.emit('error', err);
       }
