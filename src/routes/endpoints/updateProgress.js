@@ -1,6 +1,7 @@
 const UserData = require('../../model/UserData.js');
 const { updater, scraper, uptime, userData } = require('../../services.js');
 const isAdmin = require('../../util/isAdmin.js');
+const setIntervals = require('../../util/intervals.js');
 
 const EVENTS = {
   start: 'start',
@@ -46,15 +47,15 @@ module.exports = (req, res) => {
   sendUptime()
   userData.on(UserData.EVENTS.CHANGE, sendUserData);
 
-  const intervals = [
+  const cleanupIntervals = setIntervals([
     {
       fn: sendUptime,
-      timer: 1000
+      timer: 1_000
     }, {
       fn: async () => sendUserData(await userData.stats()),
-      timer: 3_600_000
+      timer: 900_000
     }
-  ].map(({ fn, timer }) => setInterval(fn, timer));
+  ]);
 
   const events = Object.values(EVENTS);
   for (const ev of events) {
@@ -63,7 +64,7 @@ module.exports = (req, res) => {
   }
 
   req.on('close', () => {
-    intervals.forEach(clearInterval);
+    cleanupIntervals();
     userData.off(UserData.EVENTS.CHANGE, sendUserData);
     for (const ev of events) {
       updater.off(ev, sendUpdate);
