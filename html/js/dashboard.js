@@ -66,7 +66,8 @@ function loaded() {
   
   requestLog = new RequestLog({
     canvas: qs('#requests'),
-    select: qs('#hours')
+    select: qs('#hours'),
+    loader: qs('#analytics>.loader')
   });
 }
 
