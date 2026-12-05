@@ -22,6 +22,30 @@
   }
 }
 
+@keyframes hide-it-flex {
+  from {
+    display: flex;
+    opacity: 1
+  }
+
+  to {
+    display: none;
+    opacity: 0;
+  }
+}
+
+@keyframes show-it-flex {
+  from {
+    display: none;
+    opacity: 0;
+  }
+
+  to {
+    display: flex;
+    opacity: 1
+  }
+}
+
 @keyframes fade-out {
   from {
     opacity: 1
