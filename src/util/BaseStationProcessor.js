@@ -6,11 +6,13 @@ const Mongo = require('../model/Mongo.js');
 
 const msToHhMmSs = require('./msToHhMmSs.js');
 const mb = require('./mb.js');
+const setIntervals = require('./intervals.js');
 
 const DEFAULT_BATCH_SIZE = 50;
 const DEFAULT_CONCURRENCY = 5;
-const DEFAULT_SCRAPE_TIMEOUT = 20000;
-const DEFAULT_STATION_TIMEOUT = 10000;
+const DEFAULT_SCRAPE_TIMEOUT = 20_000;
+const DEFAULT_STATION_TIMEOUT = 10_000;
+const DEFAULT_EMIT_RATE = 1_000;
 
 /**
  * Base class for processing radio stations in batches.
@@ -239,6 +241,13 @@ class BaseStationProcessor extends EventEmitter {
     this.#running = true;
     this.#reset();
 
+    const cleanupIntervals = setIntervals([
+      {
+        fn: () => this.emitProgress(),
+        timer: DEFAULT_EMIT_RATE
+      }
+    ]);
+
     try {
       await this.initialize();
 
@@ -330,6 +339,7 @@ class BaseStationProcessor extends EventEmitter {
       this.#running = false;
       try {
         await this.cleanup();
+        cleanupIntervals();
       } catch (err) {
         this.emit('error', err);
       }
