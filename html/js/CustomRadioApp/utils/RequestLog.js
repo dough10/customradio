@@ -5,6 +5,7 @@ import EventManager from "../EventManager/EventManager.js";
 import { qs, qsAll } from "./querySelectors.js";
 import formatNumber from "./formatNumber.js";
 import { updateTexts } from "./updateTexts.js";
+import insertLoadingAnimation from "../UIManager/helpers/insertLoadingAnimation.js";
 import raf from "./raf.js";
 
 function structureKey(title, count) {
@@ -115,12 +116,15 @@ export default class RequestLog {
   
   #chart;
   #requestsController;
+  #loader;
 
   constructor({
     canvas,
-    select
+    select,
+    loader
   }) {
     this.#chart = new RequestsChart(canvas);
+    this.#loader = loader;
     const listeners = [
       {
         el: select,
@@ -133,6 +137,8 @@ export default class RequestLog {
       if (this.#em.add(el, type, fn) < 0) 
         throw new Error(`Failed adding ${type} listener for: ${el.id || el.className}`);
     }
+
+    insertLoadingAnimation(this.#loader);
 
     try {
       this.#displayRequestHistory(window.requests);
@@ -192,6 +198,7 @@ export default class RequestLog {
     this.#requestsController?.abort();
     const controller = new AbortController();
     this.#requestsController = controller;
+    this.#loader.hidden = false;
     try {
       const res = await fetch(`/requests/${encodeURIComponent(ev.target.value)}`, {
         signal: controller.signal
@@ -204,6 +211,7 @@ export default class RequestLog {
       console.error(error);
       new Toast(`Selection failed!!`);
     } finally {
+      this.#loader.hidden = true;
       if (this.#requestsController === controller) {
         this.#requestsController = null;
       }
