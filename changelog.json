@@ -1,5 +1,8 @@
 {
-  "Current": [], 
+  "Current": [
+    "change to scroll handler for header element",
+    "Minor updates to code style (plan to move away from the selector object)"
+  ], 
   "1.14.5": [
     "hotfix for blocked valid but non existant endpoint"
   ], 
