@@ -1,8 +1,10 @@
+import '../html/css/loader.css';
 import '../html/css/reset.css';
 import '../html/css/user-menu.css';
 import '../html/css/menu-button.css';
 import '../html/css/dialog.css';
 import '../html/css/card.css';
+import '../html/css/loading-circles.css';
 import '../html/css/small-button.css';
 import '../html/css/button.css';
 import '../html/css/duplicates.css';
