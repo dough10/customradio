@@ -47,7 +47,8 @@ const updaterOptions = {
   batchSize: 50,
   concurrency: 5,
   scrapeTimeout: 20 * 1000,
-  stationTimeout: 10 * 1000
+  stationTimeout: 10 * 1000,
+  emitRate: 1_000
 };
 
 // db updater !!!!
