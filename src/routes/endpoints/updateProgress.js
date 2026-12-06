@@ -12,10 +12,18 @@ const EVENTS = {
   stopped: 'stopped'
 };
 
+const bind2Events = fn => {
+  for (const ev of Object.values(EVENTS)) fn(ev);
+};
+
 module.exports = (req, res) => {
   if (!isAdmin(req)) return res.status(403).send('You shall not pass');
 
-  const send = (value) => {
+  let closed = false;
+
+  const send = value => {
+    if (closed || res.destroyed || res.writableEnded) return;
+
     res.write(`data: ${JSON.stringify(value)}\n\n`);
   };
 
@@ -44,31 +52,36 @@ module.exports = (req, res) => {
 
   res.flushHeaders();
 
-  sendUptime()
-  userData.on(UserData.EVENTS.CHANGE, sendUserData);
-
+  sendUptime();
+  
   const intervals = setIntervals([
     {
       fn: sendUptime,
       timer: 1_000
     }, {
       fn: async () => sendUserData(await userData.stats()),
-      timer: 900_000
+      timer: 60_000
     }
   ]);
 
-  const events = Object.values(EVENTS);
-  for (const ev of events) {
+  userData.on(UserData.EVENTS.CHANGE, sendUserData);
+
+  bind2Events(ev => {
     updater.on(ev, sendUpdate);
     scraper.on(ev, sendScrape);
-  }
+  });
 
-  req.on('close', () => {
+  res.on('close', () => {
+    if (closed) return;
+    closed = true;
+
     intervals.clearAll();
+
     userData.off(UserData.EVENTS.CHANGE, sendUserData);
-    for (const ev of events) {
+
+    bind2Events(ev => {
       updater.off(ev, sendUpdate);
       scraper.off(ev, sendScrape);
-    }
+    });
   });
 };
