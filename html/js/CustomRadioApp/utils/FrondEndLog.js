@@ -2,6 +2,7 @@ import ScrollMinder from "./ScrollMinder.js";
 import EventManager from "../EventManager/EventManager.js";
 import StreamManager from "../EventSourceManager/EventSourceManager.js";
 
+import logLevels from '../../../../src/util/logLevels.js';
 import sleep from "./sleep.js";
 import raf from "./raf.js";
 
@@ -17,16 +18,9 @@ function createOptions(key, val) {
 }
 
 export default class FrontendLog {
-  static levels = Object.freeze({
-    debug: 0,
-    info: 1,
-    warning: 2,
-    error: 3,
-    critical: 4,
-    security: 5
-  });
-  static validLevels = new Set(Object.keys(FrontendLog.levels));
-  static validLevelsNumeric = new Set(Object.values(FrontendLog.levels));
+  static levels = logLevels;
+  static validLevels = new Set(Object.keys(logLevels));
+  static validLevelsNumeric = new Set(Object.values(logLevels));
   static isValidStatusCode(code) {
     return Number.isInteger(code) && code >= 100 && code <= 599;
   }

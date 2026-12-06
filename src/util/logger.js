@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { promises: fsPromises } = require('fs');
 const { appendFile, stat, rename, readdir, unlink} = fsPromises;
+const levels = require('./logLevels.js');
 
 const TIME_FORMAT = {
   year: 'numeric',
@@ -12,26 +13,6 @@ const TIME_FORMAT = {
   minute: '2-digit',
   second: '2-digit',
   hour12: false
-};
-
-/**
- * A mapping of log levels to their respective numeric severity values.
- * 
- * @constant
- * @type {Object}
- * @property {number} debug - The lowest log level, used for detailed debugging information.
- * @property {number} info - Informational messages that highlight the progress of the application.
- * @property {number} warning - A warning that indicates a potential problem or a situation that should be monitored.
- * @property {number} error - Indicates a serious issue that needs immediate attention, but doesn't stop the application.
- * @property {number} critical - The highest severity level, indicating a critical failure that likely causes the application to stop.
- */
-const levels = {
-  debug: 0,
-  info: 1,
-  warning: 2,
-  error: 3,
-  critical: 4,
-  security: 5
 };
 
 /**
@@ -74,6 +55,8 @@ async function retryOperation(operation, retries = RETRY_LIMIT) {
  * Logger class that handles logging messages to a file with different log levels and log rotation.
  */
 class Logger extends EventEmitter {
+  static levels;
+
   /**
    * Creates an instance of Logger.
    * 
