@@ -154,7 +154,7 @@ export default class RequestLog {
   #select;
   #requestsController;
   #loader;
-  #autoUpdate = false;
+  #autoUpdateEnabled = false;
   #autoUpdateInterval = 60_000;
 
   #intervals;
@@ -198,11 +198,11 @@ export default class RequestLog {
   }
 
   get autoupdate() {
-    return this.#autoUpdate;
+    return this.#autoUpdateEnabled;
   }
 
   set autoupdate(state) {
-    this.#autoUpdate = Boolean(state);
+    this.#autoUpdateEnabled = Boolean(state);
   }
 
   get interval() {
@@ -225,7 +225,7 @@ export default class RequestLog {
     this.#intervals = setIntervals([
       {
         fn: async () => {
-          if (!this.#autoUpdate || this.#requestsController) return;
+          if (!this.#autoUpdateEnabled || this.#requestsController) return;
 
           await this.#selectorChanged({
             target: { value: this.#select.value }
@@ -331,5 +331,6 @@ export default class RequestLog {
     if (this.#intervals) this.#intervals.clearAll();
     this.#em.destroy();
     this.#chart.destroy();
+    this.#chart = null;
   }
 }
