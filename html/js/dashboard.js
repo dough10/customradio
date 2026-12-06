@@ -86,3 +86,8 @@ window.addEventListener('pagehide', dispose, { once: true });
 
 window.filterStatus = s => logz.filterStatus(s);
 window.showHistory = () => console.log(updateUI.history);
+window.autoupdate = (state, interval = 60_000) => {
+  requestLog.autoupdate = state;
+  requestLog.interval = interval;
+  return requestLog.autoupdate;
+}
