@@ -1,27 +1,30 @@
-import Toast from "../Toast/Toast.js";
-import RequestsChart from "../Charts/RequestsChart.js";
-import EventManager from "../EventManager/EventManager.js";
+import Toast from '../Toast/Toast.js';
+import RequestsChart from '../Charts/RequestsChart.js';
+import EventManager from '../EventManager/EventManager.js';
 
-import { qs, qsAll } from "./querySelectors.js";
-import formatNumber from "./formatNumber.js";
-import { updateTexts } from "./updateTexts.js";
-import insertLoadingAnimation from "../UIManager/helpers/insertLoadingAnimation.js";
-import raf from "./raf.js";
+import { qs, qsAll } from './querySelectors.js';
+import formatNumber from './formatNumber.js';
+import { updateTexts } from './updateTexts.js';
+import insertLoadingAnimation from '../UIManager/helpers/insertLoadingAnimation.js';
+import setIntervals from '../../../../src/util/intervals.js';
 
-function structureKey(title, count) {
+function structureKey(title, value) {
   const $key = document.createElement('span');
   $key.textContent = title;
 
   const $val = document.createElement('span');
-  $val.textContent = count;
+  $val.textContent = value;
 
   const $div = document.createElement('div');
+  $div.title = `${title}: ${value}`;
   $div.append($key, $val);
   return $div;
 }
 
 function calcPercentString(little, big) {
-  if (!Number.isFinite(big) || big <= 0) return '0.0%';
+  if (!Number.isFinite(little) || !Number.isFinite(big) || big <= 0) {
+    return '0.0%';
+  }
   return `${((little / big) * 100).toFixed(1)}%`;
 }
 
@@ -49,7 +52,7 @@ function leftCol(browsers, methods, totalRequests) {
 
   $wrapper.append(
     createSection('Browsers', browsers, 'browser', totalRequests),
-    createSection('Methods', methods, 'method', totalRequests)
+    createSection('Methods', methods, 'method', totalRequests),
   );
 
   return $wrapper;
@@ -60,7 +63,7 @@ function rightCol(operatingSystems, statusCodes, totalRequests) {
 
   $wrapper.append(
     createSection('Operating Systems', operatingSystems, 'os', totalRequests),
-    createSection('Status', statusCodes, 'status', totalRequests)
+    createSection('Status', statusCodes, 'status', totalRequests),
   );
 
   return $wrapper;
@@ -76,19 +79,23 @@ function centerCol(paths, totalRequests) {
       'path',
       totalRequests,
       ({ averageResponseTime }) =>
-        averageResponseTime > 0 ? `, ${formatNumber(averageResponseTime)} ms` : ''
-    )
+        averageResponseTime > 0
+          ? `, ${formatNumber(averageResponseTime)} ms`
+          : '',
+    ),
   );
 
   return $wrapper;
 }
 
 function formatTotalRequestString(t, n, f) {
-  return t === n ? formatNumber(t) : `Total: ${formatNumber(t)}, Valid: ${formatNumber(n)} (${calcPercentString(n, t)}), 4xx: ${formatNumber(f)} (${calcPercentString(f, t)})`;
+  return t === n
+    ? formatNumber(t)
+    : `Total: ${formatNumber(t)}, Valid: ${formatNumber(n)} (${calcPercentString(n, t)}), 4xx: ${formatNumber(f)} (${calcPercentString(f, t)})`;
 }
 
 function validateRequestHistory(data) {
-  if (!data || typeof data !== 'object') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new Error('Invalid history response');
   }
 
@@ -99,7 +106,7 @@ function validateRequestHistory(data) {
     'statusCodes',
     'paths',
     'counts',
-    'times'
+    'times',
   ];
 
   for (const key of arrays) {
@@ -108,42 +115,135 @@ function validateRequestHistory(data) {
     }
   }
 
+  const numbers = [
+    'uniqueIPs',
+    'averageResponseTime',
+    'requestsPerHour',
+    'totalRequests',
+    'non4xxRequests',
+    'interval',
+  ];
+
+  for (const key of numbers) {
+    if (!Number.isFinite(data[key])) {
+      throw new Error(`Invalid history field: ${key}`);
+    }
+  }
+
+  if (!data.counts.every(Number.isFinite)) {
+    throw new Error('Invalid history response: invalid counts');
+  }
+
+  if (!data.times.every(time => typeof time === 'string')) {
+    throw new Error('Invalid history response: invalid times');
+  }
+
+  if (data.counts.length !== data.times.length) {
+    throw new Error(
+      'Invalid history response: counts and times length mismatch',
+    );
+  }
+
   return data;
 }
 
 export default class RequestLog {
   #em = new EventManager();
-  
+
   #chart;
+  #select;
   #requestsController;
   #loader;
+  #autoUpdate = false;
+  #autoUpdateInterval = 60_000;
 
-  constructor({
-    canvas,
-    select,
-    loader
-  }) {
+  #intervals;
+
+  constructor({ canvas, select, loader }) {
+    if (!(canvas instanceof HTMLCanvasElement)) {
+      throw new TypeError('canvas must be an HTMLCanvasElement');
+    }
+
+    if (!(select instanceof HTMLSelectElement)) {
+      throw new TypeError('select must be an HTMLSelectElement');
+    }
+
+    if (!(loader instanceof HTMLElement)) {
+      throw new TypeError('loader must be an HTMLElement');
+    }
+
     this.#chart = new RequestsChart(canvas);
+    this.#select = select;
     this.#loader = loader;
     const listeners = [
       {
         el: select,
         type: EventManager.types.change,
-        fn: ev => this.#selectorChanged(ev)
-      }
+        fn: (ev) => this.#selectorChanged(ev),
+      },
     ];
 
     for (const { el, type, fn } of listeners) {
-      if (this.#em.add(el, type, fn) < 0) 
-        throw new Error(`Failed adding ${type} listener for: ${el.id || el.className}`);
+      if (this.#em.add(el, type, fn) < 0)
+        throw new Error(
+          `Failed adding ${type} listener for: ${el.id || el.className}`,
+        );
     }
 
     insertLoadingAnimation(this.#loader);
 
+    this.#setIntervals();
+
+    this.#init();
+  }
+
+  get autoupdate() {
+    return this.#autoUpdate;
+  }
+
+  set autoupdate(state) {
+    this.#autoUpdate = Boolean(state);
+  }
+
+  get interval() {
+    return this.#autoUpdateInterval;
+  }
+
+  set interval(timer) {
+    if (!Number.isFinite(timer) || timer <= 0) {
+      throw new RangeError('interval must be a positive number');
+    }
+    this.#autoUpdateInterval = timer;
+    this.#setIntervals();
+  }
+
+  #setIntervals() {
+    if (this.#intervals) {
+      this.#intervals.clearAll();
+      this.#intervals = null;
+    }
+    this.#intervals = setIntervals([
+      {
+        fn: async () => {
+          if (!this.#autoUpdate || this.#requestsController) return;
+
+          await this.#selectorChanged({
+            target: { value: this.#select.value }
+          });
+        },
+        timer: this.#autoUpdateInterval
+      }
+    ]);
+  }
+
+  async #init() {
     try {
-      this.#displayRequestHistory(window.requests);
-    } catch(e) {
-      console.error(`Failed to load inital request history: ${e}`);
+      const data = validateRequestHistory(window.requests);
+      await this.#displayRequestHistory(data);
+    } catch (error) {
+      console.error('Failed to load initial request history:', error);
+    } finally {
+      this.#loader.hidden = true;
     }
   }
 
@@ -160,48 +260,51 @@ export default class RequestLog {
     methods,
     statusCodes,
     paths,
-    interval
+    interval,
   }) {
     const fourxx = totalRequests - non4xxRequests;
 
     this.#reset();
-    
+
     await updateTexts([
       {
         el: '#reqTotal',
-        str: formatTotalRequestString(totalRequests, non4xxRequests, fourxx)
-      }, {
+        str: formatTotalRequestString(totalRequests, non4xxRequests, fourxx),
+      },
+      {
         el: '#ave',
-        str: formatNumber(requestsPerHour)
-      }, {
+        str: formatNumber(requestsPerHour),
+      },
+      {
         el: '#ips',
-        str: formatNumber(uniqueIPs)
-      }, {
+        str: formatNumber(uniqueIPs),
+      },
+      {
         el: '#ART',
-        str: `${formatNumber(averageResponseTime)} ms`
-      }
+        str: `${formatNumber(averageResponseTime)} ms`,
+      },
     ]);
-    
+
     const $wrapper = document.createElement('div');
     $wrapper.classList.add('stats');
     $wrapper.append(
       leftCol(browsers, methods, totalRequests),
       centerCol(paths, totalRequests),
-      rightCol(operatingSystems, statusCodes, totalRequests)
+      rightCol(operatingSystems, statusCodes, totalRequests),
     );
 
     this.#chart.update(times, counts, interval);
     qs('#analytics').append($wrapper);
   }
 
-  async #selectorChanged(ev) {
+  async #selectorChanged({ target }) {
     this.#requestsController?.abort();
     const controller = new AbortController();
     this.#requestsController = controller;
     this.#loader.hidden = false;
     try {
-      const res = await fetch(`/requests/${encodeURIComponent(ev.target.value)}`, {
-        signal: controller.signal
+      const res = await fetch(`/requests/${encodeURIComponent(target.value)}`, {
+        signal: controller.signal,
       });
       if (!res.ok) throw new Error(`API request failed: ${res.status}`);
       const data = validateRequestHistory(await res.json());
@@ -211,18 +314,22 @@ export default class RequestLog {
       console.error(error);
       new Toast(`Selection failed!!`);
     } finally {
-      this.#loader.hidden = true;
       if (this.#requestsController === controller) {
+        this.#loader.hidden = true;
         this.#requestsController = null;
       }
     }
   }
 
   #reset() {
-    qsAll('.stats').forEach(el => el.remove());
+    qsAll('.stats').forEach((el) => el.remove());
   }
 
   destroy() {
+    this.#requestsController?.abort();
+    this.#requestsController = null;
+    if (this.#intervals) this.#intervals.clearAll();
+    this.#em.destroy();
     this.#chart.destroy();
   }
 }
