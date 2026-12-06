@@ -47,7 +47,7 @@ module.exports = (req, res) => {
   sendUptime()
   userData.on(UserData.EVENTS.CHANGE, sendUserData);
 
-  const cleanupIntervals = setIntervals([
+  const intervals = setIntervals([
     {
       fn: sendUptime,
       timer: 1_000
@@ -64,7 +64,7 @@ module.exports = (req, res) => {
   }
 
   req.on('close', () => {
-    cleanupIntervals();
+    intervals.clearAll();
     userData.off(UserData.EVENTS.CHANGE, sendUserData);
     for (const ev of events) {
       updater.off(ev, sendUpdate);

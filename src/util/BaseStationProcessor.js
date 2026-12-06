@@ -32,6 +32,9 @@ const DEFAULT_EMIT_RATE = 1_000;
 class BaseStationProcessor extends EventEmitter {
 
   #running = false;
+  #batchSize;
+  #concurrency;
+  #emitRate;
 
   /**
    * Creates a new station processor.
@@ -67,18 +70,19 @@ class BaseStationProcessor extends EventEmitter {
     this.stations = stations;
     this.mongo = mongo;
 
-    this.batchSize = options.batchSize || DEFAULT_BATCH_SIZE;
-    this.concurrency = options.concurrency || DEFAULT_CONCURRENCY;
+    this.#batchSize = options.batchSize || DEFAULT_BATCH_SIZE;
+    this.#concurrency = options.concurrency || DEFAULT_CONCURRENCY;
+    this.#emitRate = options.emitRate || DEFAULT_EMIT_RATE;
+
     this.scrapeTimeout = options.scrapeTimeout || DEFAULT_SCRAPE_TIMEOUT;
     this.stationTimeout = options.stationTimeout || DEFAULT_STATION_TIMEOUT;
-    this.emitRate = options.emitRate || DEFAULT_EMIT_RATE;
 
     this.stopping = false;
 
     this.startStats = null;
     this.startTime = null;
 
-    this.limit = pLimit(this.concurrency);
+    this.limit = pLimit(this.#concurrency);
     this.totalStations = 0;
     this.counter = 0;
     this.changed = 0;
@@ -195,7 +199,7 @@ class BaseStationProcessor extends EventEmitter {
       stationsPerSecond = Number((stationsPerMs * 1000).toFixed(2));
       if (this.counter >= 10) {
         const ms = this.remainingStations / stationsPerMs;
-        const maxMs = Math.ceil(this.remainingStations / this.concurrency) * this.stationTimeout;
+        const maxMs = Math.ceil(this.remainingStations / this.#concurrency) * this.stationTimeout;
         const estimatedMs = Math.min(ms, maxMs);
 
         approxCompletion = msToHhMmSs(estimatedMs);
@@ -242,7 +246,7 @@ class BaseStationProcessor extends EventEmitter {
     this.#running = true;
     this.#reset();
 
-    let cleanupIntervals;
+    let intervals;
 
     try {
       await this.initialize();
@@ -255,7 +259,7 @@ class BaseStationProcessor extends EventEmitter {
 
       this.startTime = start.time;
       this.totalStations = this.total;
-      const parts = Math.ceil(this.totalStations / this.batchSize);
+      const parts = Math.ceil(this.totalStations / this.#batchSize);
 
       this.emit('start', {
         total: this.totalStations,
@@ -264,10 +268,13 @@ class BaseStationProcessor extends EventEmitter {
         ...this.memoryUsage
       });
 
-      cleanupIntervals = setIntervals([
+      intervals = setIntervals([
         {
-          fn: () => this.emitProgress(),
-          timer: this.emitRate
+          fn: () => this.emitProgress({
+            ...this.timestamp, 
+            ...this.memoryUsage
+          }),
+          timer: this.#emitRate
         }
       ]);
 
@@ -286,8 +293,8 @@ class BaseStationProcessor extends EventEmitter {
         
         
         {        
-          const offset = batch * this.batchSize;
-          const pulledStations = await this.getBatch(this.batchSize, offset);
+          const offset = batch * this.#batchSize;
+          const pulledStations = await this.getBatch(this.#batchSize, offset);
 
           this.emit('batchStart', {
             batch: batch + 1,
@@ -342,7 +349,7 @@ class BaseStationProcessor extends EventEmitter {
       this.#running = false;
       try {
         await this.cleanup();
-        if (cleanupIntervals) cleanupIntervals();
+        if (intervals) intervals.clearAll();
       } catch (err) {
         this.emit('error', err);
       }

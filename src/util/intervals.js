@@ -5,15 +5,18 @@
  */
 
 /**
- * Starts multiple intervals and returns a function to clear them all.
+ * Starts multiple intervals and returns methods to clear them.
  *
  * @param {IntervalConfig[]} list - Array of interval configurations.
- * @returns {Function} Cleanup function that clears all created intervals.
+ * @returns {{ clear: (index: number) => void, clearAll: () => void }}
  */
 module.exports = list => {
   if (!Array.isArray(list)) throw new TypeError('"list" must be an array');
 
   const intervals = list.map(({ fn, timer }) => setInterval(fn, timer));
 
-  return () => intervals.forEach(clearInterval);
+  return {
+    clear: index => clearInterval(intervals[index]),
+    clearAll: () => intervals.forEach(clearInterval)
+  };
 };

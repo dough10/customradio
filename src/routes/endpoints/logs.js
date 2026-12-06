@@ -21,7 +21,7 @@ module.exports = (req, res) => {
 
   res.flushHeaders();
 
-  const cleanupIntervals = setIntervals([
+  const intervals = setIntervals([
     {
       fn: () => res.write(": heartbeat\n\n"),
       timer: 15_000
@@ -37,7 +37,7 @@ module.exports = (req, res) => {
   logger.on('line', send);
 
   req.on('close', () => {
-    cleanupIntervals();
+    intervals.clearAll();
     logger.off('line', send);
   });
 };
