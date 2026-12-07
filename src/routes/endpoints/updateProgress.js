@@ -23,7 +23,6 @@ module.exports = (req, res) => {
 
   const send = value => {
     if (closed || res.destroyed || res.writableEnded) return;
-
     res.write(`data: ${JSON.stringify(value)}\n\n`);
   };
 
@@ -60,7 +59,7 @@ module.exports = (req, res) => {
       timer: 1_000
     }, {
       fn: async () => sendUserData(await userData.stats()),
-      timer: 60_000
+      timer: 120_000
     }
   ]);
 
