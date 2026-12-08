@@ -17,37 +17,37 @@
 module.exports = list => {
   if (!Array.isArray(list)) throw new TypeError('"list" must be an array');
 
-  list.forEach((item, idx) => {
+  list.forEach((item, ndx) => {
     if (!item || typeof item !== 'object') {
-      throw new TypeError(`Item at index ${idx} must be an object`);
+      throw new TypeError(`Item at index ${ndx} must be an object`);
     }
     const { fn, timer } = item;
     if (typeof fn !== 'function') {
-      throw new TypeError(`Item at index ${idx} has invalid "fn": expected function`);
+      throw new TypeError(`Item at index ${ndx} has invalid "fn": expected function`);
     }
     if (typeof timer !== 'number' || !Number.isFinite(timer) || timer < 0 || timer > (2 ** 31 - 1)) {
       throw new TypeError(
-        `Item at index ${idx} has invalid "timer": expected number between 0 and ${2 ** 31 - 1}`
+        `Item at index ${ndx} has invalid "timer": expected number between 0 and ${2 ** 31 - 1}`
       );
     }
   });
 
   const intervals = list.map(({ fn, timer }) => setInterval(fn, timer));
 
-  const clear = index => {
-    if (!Number.isInteger(index) || index < 0 || index >= intervals.length) {
+  const clear = ndx => {
+    if (!Number.isInteger(ndx) || ndx < 0 || ndx >= intervals.length) {
       throw new RangeError('index out of range');
     }
-    const id = intervals[index];
+    const id = intervals[ndx];
     if (id == null) return;
     clearInterval(id);
-    intervals[index] = null;
+    intervals[ndx] = null;
   };
 
-  const clearAll = () => intervals.forEach((id, i) => {
+  const clearAll = () => intervals.forEach((id, ndx) => {
     if (id == null) return;
     clearInterval(id);
-    intervals[i] = null;
+    intervals[ndx] = null;
   });
 
   return {
