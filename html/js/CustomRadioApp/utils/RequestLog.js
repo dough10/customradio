@@ -228,7 +228,9 @@ export default class RequestLog {
           if (!this.#autoUpdateEnabled || this.#requestsController) return;
 
           await this.#selectorChanged({
-            target: { value: this.#select.value }
+            target: { 
+              value: this.#select.value
+            }
           });
         },
         timer: this.#autoUpdateInterval
