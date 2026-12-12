@@ -23,13 +23,13 @@ let userMenu;
 
 function loaded() {
   document.title = `Dashboard ${location.host}`;
-  
+
   header = new CollapsingHeader({
     header: qs('body>header'),
     main: qs('main'),
-    login: qs('#login')
+    login: qs('#login'),
   });
- 
+
   userMenu = new UserMenu({
     userMenu: qs('nav'),
     userMenuButton: qs('#login'),
@@ -45,49 +45,60 @@ function loaded() {
     userAvatar: qs('nav>header>.avatar-wrapper'),
     firstname: qs('nav>header>.firstname'),
     lastname: qs('nav>header>.lastname'),
-    shareInput: qs('#linkshare-input')
+    shareInput: qs('#linkshare-input'),
   });
-  
+
   updateUI = new UpdateUIManager({
     updateCard: qs('#updates'),
     progBar: qs('#progress>.bar'),
     stopButton: qs('#stop'),
     uiTimeout: UPDATE_UI_TIMEOUT,
-    maxHistory: MAX_HISTORY
+    maxHistory: MAX_HISTORY,
   });
-  
+
   logz = new FrontendLog({
     container: qs('#log'),
     level: DEFAULT_LOG_LEVEL,
     syncButton: qs('#sync'),
     levelSelector: qs('#level'),
-    maxLines: MAX_LOG_LINES
+    maxLines: MAX_LOG_LINES,
   });
-  
+
   requestLog = new RequestLog({
     canvas: qs('#requests'),
     select: qs('#hours'),
-    loader: qs('#analytics>.loader')
+    loader: qs('#analytics>.loader'),
+    refresh: qs('#refresh'),
   });
 }
 
 function dispose() {
   em.removeAll();
-
-  header.destroy();
-  userMenu.destroy();
-  updateUI.destroy();
-  logz.destroy();
-  requestLog.destroy();
+  [
+    header, 
+    userMenu, 
+    updateUI, 
+    logz, 
+    requestLog
+  ].forEach((instance) => instance.destroy());
 }
 
-window.addEventListener('load', loaded, { once: true });
-window.addEventListener('pagehide', dispose, { once: true });
+[
+  {
+    type: 'load', 
+    fn: loaded,
+  }, {
+    type: 'pagehide',
+    fn: dispose
+  }
+].forEach(({type, fn}) => em.add(window, type, fn, { 
+  once: true
+}));
 
-window.filterStatus = s => logz.filterStatus(s);
+window.filterStatus = (s) => logz.filterStatus(s);
 window.showHistory = () => console.log(updateUI.history);
 window.autoupdate = (state, interval = 60_000) => {
   requestLog.autoupdate = state;
   requestLog.interval = interval;
   return requestLog.autoupdate;
-}
+};
