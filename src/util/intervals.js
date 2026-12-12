@@ -10,7 +10,7 @@
  *
  * @param {IntervalConfig[]} list - Array of interval configurations.
  * @returns {{
- *   clear: (index: number) => void,
+ *   clear: (ndx: number) => void,
  *   clearAll: () => void
  * }}
  */
@@ -44,11 +44,10 @@ module.exports = list => {
     intervals[ndx] = null;
   };
 
-  const clearAll = () => intervals.forEach((id, ndx) => {
-    if (id == null) return;
-    clearInterval(id);
-    intervals[ndx] = null;
-  });
+  const clearAll = () => {
+    intervals.filter(id => id != null).forEach(clearInterval);
+    intervals.fill(null);
+  };
 
   return {
     clear,
