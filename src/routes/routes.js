@@ -15,6 +15,8 @@ const logs = require('./endpoints/logs.js');
 const updateProgress = require('./endpoints/updateProgress.js');
 const stop = require('./endpoints/stopDBProcess.js');
 const getBlocked = require('./endpoints/blocked.js');
+const woshook = require('./endpoints/workos-cleanup.js');
+const del = require('./endpoints/delete-account.js');
 
 // routers
 const alerts = require('./routers/alerts.js');
@@ -146,6 +148,16 @@ module.exports = async (app, register) => {
    * get a list of shady fuckers
    */
   app.get('/blocked', getBlocked);
+
+  /**
+   * delete account
+   */
+  app.post('/user/delete', del);
+
+  /**
+   * workos user cleanup
+   */
+  app.post('/woshook', woshook);
 
   /**
    * Catch-all route for handling 404 errors.
