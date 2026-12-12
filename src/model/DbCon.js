@@ -147,7 +147,8 @@ class DbCon extends EventEmitter {
    * 
    * @returns {Promise}
    */
-  close() {
+  async close() {
+    await this.initializationPromise;
     return new Promise((resolve, reject) => {
       this.db.close(err => {
         if (err) reject(err);
