@@ -43,7 +43,7 @@ module.exports = class UserData extends DbCon {
    * 
    * @returns {Promise<void>}
    */
-  async userLogin({ id, firstName, lastName, email, profilePictureUrl, locale }) {
+  async logUser({ id, firstName, lastName, email, profilePictureUrl, locale }) {
     const { changes } = await this.run(`
       INSERT INTO users (workos_id, first_name, last_name, picture_url, email, locale)
       VALUES (?, ?, ?, ?, ?, ?)
@@ -54,10 +54,8 @@ module.exports = class UserData extends DbCon {
         email = COALESCE(excluded.email, users.email),
         locale = COALESCE(excluded.locale, users.locale)
     `, [id, firstName, lastName, profilePictureUrl, email, locale]);
-
-    if (changes > 5) {
-      await this.#emitChange();
-    }
+    await this.#emitChange();
+    return changes > 0;
   }
 
   /**
@@ -145,6 +143,32 @@ module.exports = class UserData extends DbCon {
       WHERE u.workos_id IS NULL
       ORDER BY us.added_at DESC
     `);
+  }
+
+  /**
+   * Delete a user and their associated stations
+   *
+   * @param {string} workosID
+   * @returns {Promise<boolean>}
+   */
+  async delete(workosID) {
+    const deleted = await this.transaction(async () => {
+      await this.run(
+        'DELETE FROM user_stations WHERE user = ?',
+        [workosID]
+      );
+
+      const { changes } = await this.run(
+        'DELETE FROM users WHERE workos_id = ?',
+        [workosID]
+      );
+
+      return changes > 0;
+    });
+
+    if (deleted) await this.#emitChange();
+
+    return deleted;
   }
 
   /**
