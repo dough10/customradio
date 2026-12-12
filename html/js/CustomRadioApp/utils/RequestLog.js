@@ -152,6 +152,7 @@ export default class RequestLog {
 
   #chart;
   #select;
+  #refresh;
   #requestsController;
   #loader;
   #autoUpdateEnabled = false;
@@ -159,7 +160,7 @@ export default class RequestLog {
 
   #intervals;
 
-  constructor({ canvas, select, loader }) {
+  constructor({ canvas, select, loader, refresh }) {
     if (!(canvas instanceof HTMLCanvasElement)) {
       throw new TypeError('canvas must be an HTMLCanvasElement');
     }
@@ -172,15 +173,25 @@ export default class RequestLog {
       throw new TypeError('loader must be an HTMLElement');
     }
 
+    if (!(refresh instanceof HTMLButtonElement)) {
+      throw new TypeError('refresh must be an HTMLButtonElement');
+    }
+
     this.#chart = new RequestsChart(canvas);
     this.#select = select;
+    this.#refresh = refresh;
     this.#loader = loader;
+    insertLoadingAnimation(this.#loader);
     const listeners = [
       {
         el: select,
         type: EventManager.types.change,
         fn: (ev) => this.#selectorChanged(ev),
-      },
+      }, {
+        el: refresh,
+        type: EventManager.types.click,
+        fn: () => this.refresh()
+      }
     ];
 
     for (const { el, type, fn } of listeners) {
@@ -189,8 +200,6 @@ export default class RequestLog {
           `Failed adding ${type} listener for: ${el.id || el.className}`,
         );
     }
-
-    insertLoadingAnimation(this.#loader);
 
     this.#setIntervals();
 
@@ -217,6 +226,14 @@ export default class RequestLog {
     this.#setIntervals();
   }
 
+  async refresh() {
+    await this.#selectorChanged({
+      target: { 
+        value: this.#select.value
+      }
+    });
+  }
+
   #setIntervals() {
     if (this.#intervals) {
       this.#intervals.clearAll();
@@ -226,12 +243,7 @@ export default class RequestLog {
       {
         fn: async () => {
           if (!this.#autoUpdateEnabled || this.#requestsController) return;
-
-          await this.#selectorChanged({
-            target: { 
-              value: this.#select.value
-            }
-          });
+          await this.refresh();
         },
         timer: this.#autoUpdateInterval
       }
@@ -304,6 +316,7 @@ export default class RequestLog {
     const controller = new AbortController();
     this.#requestsController = controller;
     this.#loader.hidden = false;
+    this.#refresh.disabled = true;
     try {
       const res = await fetch(`/requests/${encodeURIComponent(target.value)}`, {
         signal: controller.signal,
@@ -318,6 +331,7 @@ export default class RequestLog {
     } finally {
       if (this.#requestsController === controller) {
         this.#loader.hidden = true;
+        this.#refresh.disabled = false;
         this.#requestsController = null;
       }
     }
@@ -331,7 +345,7 @@ export default class RequestLog {
     this.#requestsController?.abort();
     this.#requestsController = null;
     if (this.#intervals) this.#intervals.clearAll();
-    this.#em.destroy();
+    this.#em.removeAll();
     this.#chart.destroy();
     this.#chart = null;
   }
