@@ -30,7 +30,8 @@ const corsOptions = {
 const bypass = [
   '/logs',
   '/metrics',
-  '/progress'
+  '/progress',
+  '/woshook'
 ];
 
 const generalLimiter = rateLimit({
