@@ -1,6 +1,8 @@
 const { workos } = require("../../services.js");
 const asyncHandler = require("../../util/asyncHandler");
 
+const COOKIE_NAME = 'wos-session';
+
 module.exports = asyncHandler(async (req, res) => {
   const { user } = req;
 
@@ -8,7 +10,17 @@ module.exports = asyncHandler(async (req, res) => {
 
   await workos.userManagement.deleteUser(user.id);
 
-  res.clearCookie('wos-session');
-  
+  if (req.session) {
+    await new Promise((resolve, reject) => {
+      req.session.destroy(err => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+  }
+
+  res.clearCookie(COOKIE_NAME);
+  res.clearCookie('connect.sid');
+
   return res.redirect('/');
 });

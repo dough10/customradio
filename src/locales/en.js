@@ -36,5 +36,6 @@ module.exports = {
   shareTXT: 'Share radio.txt',
   login: 'login',
   logout: 'logout',
-  signup: 'signup'
+  signup: 'signup',
+  deleteAcc: 'delete account'
 };

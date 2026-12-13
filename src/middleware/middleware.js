@@ -31,7 +31,8 @@ const bypass = [
   '/logs',
   '/metrics',
   '/progress',
-  '/woshook'
+  '/woshook',
+  '/user/delete'
 ];
 
 const generalLimiter = rateLimit({

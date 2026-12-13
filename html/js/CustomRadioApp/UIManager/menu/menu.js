@@ -1,6 +1,7 @@
 import EventManager from '../../EventManager/EventManager.js';
 import Toast from '../../Toast/Toast.js';
 import DupDialog from '../dialogs/DupDialog.js';
+import ConfirmationDialog from '../dialogs/ConfirmationDialog.js';
 
 import selectors from '../../selectors.js';
 
@@ -23,6 +24,7 @@ const $addAlertBtn = qs(selectors.addAlertBtn);
 const $dupButton = qs(selectors.dupButton);
 const $updateButton = qs(selectors.updateButton);
 const $scrape = qs(selectors.scrape);
+const deleteAcc = qs('button[title="delete"]');
 
 const $sharelink = qs(selectors.sharelink);
 const $dashboardLink = qs(selectors.dashboard);
@@ -68,6 +70,9 @@ const buttons = [
   }, {
     el: $scrape,
     handler: _ => run('/stations/scrape')
+  }, {
+    el: deleteAcc,
+    handler: _ => new ConfirmationDialog('Are you sure? will delete account and favorited stations.', () => redirectPost('/user/delete'))
   }
 ];
 
@@ -156,6 +161,34 @@ function redirect(path) {
   } catch (e) {
     console.error('redirect failed: ', e);
   }
+}
+
+/**
+ * post redirect
+ * 
+ * @param {*} path
+ * @param {*} data 
+ * 
+ * @returns {void}
+ */
+function redirectPost(path, data = {}) {
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = new URL(
+    path,
+    window.location.origin
+  ).toString();
+
+  for (const [key, value] of Object.entries(data)) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = key;
+    input.value = value;
+    form.appendChild(input);
+  }
+
+  document.body.appendChild(form);
+  form.submit();
 }
 
 /**
