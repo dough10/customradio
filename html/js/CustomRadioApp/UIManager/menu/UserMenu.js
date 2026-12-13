@@ -1,6 +1,7 @@
 import EventManager from '../../EventManager/EventManager.js';
 import Toast from '../../Toast/Toast.js';
 import DupDialog from '../dialogs/DupDialog.js';
+import ConfirmationDialog from '../dialogs/ConfirmationDialog.js';
 
 import sleep from '../../utils/sleep.js';
 import raf from '../../utils/raf.js';
@@ -65,6 +66,34 @@ function redirect(path) {
 }
 
 /**
+ * post redirect
+ * 
+ * @param {*} path
+ * @param {*} data 
+ * 
+ * @returns {void}
+ */
+function redirectPost(path, data = {}) {
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = new URL(
+    path,
+    window.location.origin
+  ).toString();
+
+  for (const [key, value] of Object.entries(data)) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = key;
+    input.value = value;
+    form.appendChild(input);
+  }
+
+  document.body.appendChild(form);
+  form.submit();
+}
+
+/**
  * opens the dashboard page in a sererate window
  * 
  * @function
@@ -110,7 +139,8 @@ export default class UserMenu {
     userAvatar,
     firstname,
     lastname,
-    shareInput
+    shareInput,
+    deleteAcc
   }) {
     const required = [
       userMenu,
@@ -162,6 +192,12 @@ export default class UserMenu {
       }, {
         el: userMenuButton,
         fn: () => this.open()
+      }, {
+        el: deleteAcc,
+        fn: _ => new ConfirmationDialog(
+          'Are you sure? will delete account and favorited stations.',
+          () => redirectPost('/user/delete')
+        )
       }
     ];
 
