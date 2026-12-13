@@ -208,7 +208,7 @@ export default class UpdateUIManager {
     ]);
   }
 
-  #updateTaskProgress(ev) {
+  #updateTaskProgress({ data }) {
     try {
       const {
         processed,
@@ -232,7 +232,7 @@ export default class UpdateUIManager {
         uptime,
         batch,
         userStats
-      } = JSON.parse(ev.data);
+      } = JSON.parse(data);
 
       if (userStats != null) this.#userChange(userStats);
 
