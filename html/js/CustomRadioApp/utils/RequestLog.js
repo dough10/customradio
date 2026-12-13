@@ -309,6 +309,7 @@ export default class RequestLog {
 
     this.#chart.update(times, counts, interval);
     qs('#analytics').append($wrapper);
+    this.#refresh.title = `last updated: ${new Date().toLocaleString()}`;
   }
 
   async #selectorChanged({ target }) {
