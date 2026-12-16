@@ -57,6 +57,9 @@ module.exports = (req, res) => {
     {
       fn: sendUptime,
       timer: 1_000
+    }, {
+      fn: async () => sendUserData(await userData.stats()),
+      timer: 60 * 60 * 1_000
     }
   ]);
 
