@@ -1,6 +1,7 @@
 import _OPTIONS from '../../../utils/post_options.js';
 import updateCsrf from '../../../utils/updateCsrf.js';
 import retry from '../../../utils/retry.js';
+import setIntervals from '../../../../../../src/util/intervals.js';
 
 export const REPORTING_INTERVAL = 1;
 
@@ -37,17 +38,25 @@ export function minsToMs(mins) {
  * Reports play events after a specified duration
  */
 export default class PlayReporter {
-  /** @type {number} Timer ID for the play report timeout */
-  _intervalID = 0;
+  /**
+   * @type {{ clear: (ndx: number) => void, clearAll: () => void } | null}
+   */
+  #intervalManager = null;
   
-  /** @type {string} Station ID being reported */
-  _stationId = '0';
+  /** 
+   * @type {string} Station ID being reported 
+   */
+  #stationId = '0';
   
-  /** @type {Number} time until station is reported as played in ms */
-  _interval = CONFIG.REPORT_INTERVAL_MS;
+  /** 
+   * @type {Number} time until station is reported as played in ms 
+   */
+  #interval = CONFIG.REPORT_INTERVAL_MS;
 
-  /** @typedef {'idle'|'reporting'|'stopped'|'paused'} ReporterState */
-  _state = STATES.IDLE;
+  /** 
+   * @typedef {'idle'|'reporting'|'stopped'|'paused'} ReporterState
+   */
+  #state = STATES.IDLE;
 
   /**
    * Creates a new PlayReporter instance
@@ -55,8 +64,34 @@ export default class PlayReporter {
    * @param {string} id - Station ID to report
    */
   constructor(id) {
-    this._stationId = id;
-    this._intervalID = setInterval(() => this._reportPlay(), this._interval);
+    this.#stationId = id;
+    this.#setIntervals();
+  }
+
+  /**
+   * set interval that will send play report to api
+   * 
+   * @private
+   */
+  #setIntervals() {
+    if (this.#intervalManager) return;
+    this.#intervalManager = setIntervals([
+      {
+        fn: () => this.#reportPlay(), 
+        timer: this.#interval
+      }
+    ]);
+  }
+
+  /**
+   * clear all intervals and null #intervalIDs
+   * 
+   * @private
+   */
+  #clearIntervals() {
+    if (!this.#intervalManager) return;
+    this.#intervalManager.clearAll();
+    this.#intervalManager = null;
   }
 
   /**
@@ -64,10 +99,10 @@ export default class PlayReporter {
    * 
    * @private
    */
-  _reportPlay() {
-    if (this._state === STATES.STOPPED) return;
-    this._state = STATES.REPORTING;
-    this._sendReport();
+  async #reportPlay() {
+    if (this.#state === STATES.STOPPED || this.#state === STATES.REPORTING) return;
+    this.#state = STATES.REPORTING;
+    await this.#sendReport();
   }
 
   /**
@@ -75,13 +110,13 @@ export default class PlayReporter {
    * 
    * @private
    */
-  async _sendReport() {
-    if (this._state === STATES.STOPPED) return;
+  async #sendReport() {
+    if (this.#state === STATES.STOPPED) return;
     try {
-      const url = CONFIG.REPORT_ENDPOINT(this._stationId);
+      const url = CONFIG.REPORT_ENDPOINT(this.#stationId);
       const res = await retry(() => fetch(url, _OPTIONS()));
       if (res.status !== 204) {
-        const {message} = await res.json();
+        const { message } = await res.json();
         if (message === 'ip in blacklist') this.playStopped();
       }
       if (![403, 419, 440].includes(res?.status)) return;
@@ -89,8 +124,8 @@ export default class PlayReporter {
     } catch (error) {
       console.warn('Play report failed:', error);
     } finally {
-      if (this._state === STATES.STOPPED) return;
-      this._state = STATES.IDLE;
+      if (this.#state === STATES.STOPPED) return;
+      this.#state = STATES.IDLE;
     }
   }
 
@@ -98,12 +133,9 @@ export default class PlayReporter {
    * pauses reporting without stopping
    */
   pause() {
-    if (this._intervalID) {
-      clearInterval(this._intervalID);
-      this._intervalID = 0;
-    }
-    if (this._state === STATES.STOPPED) return;
-    this._state = STATES.PAUSED;
+    this.#clearIntervals();
+    if (this.#state === STATES.STOPPED) return;
+    this.#state = STATES.PAUSED;
   }
 
   /**
@@ -112,10 +144,10 @@ export default class PlayReporter {
    * @returns {void}
    */
   resume() {
-    if (this._state === STATES.STOPPED) return;
-    if (this._intervalID) return;
-    this._intervalID = setInterval(() => this._reportPlay(), this._interval);
-    this._state = STATES.IDLE;
+    if (this.#state === STATES.STOPPED) return;
+    if (this.#intervalManager) return;
+    this.#state = STATES.IDLE;
+    this.#setIntervals();
   }
 
   /**
@@ -124,11 +156,8 @@ export default class PlayReporter {
    * @public
    */
   playStopped() {
-    if (this._intervalID) {
-      clearInterval(this._intervalID);
-      this._intervalID = 0;
-    }
-    this._state = STATES.STOPPED;
+    this.#clearIntervals();
+    this.#state = STATES.STOPPED;
   }
 
   /**
@@ -138,7 +167,7 @@ export default class PlayReporter {
    */
   destroy() {
     this.playStopped();
-    this._stationId = null;
-    this._interval = null;
+    this.#stationId = null;
+    this.#interval = null;
   }
 }
