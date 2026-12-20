@@ -1,3 +1,25 @@
+/**
+ * validate object have needed propertys
+ * 
+ * @param {Object} item 
+ * @param {number} ndx 
+ * 
+ * @throws {TypeError} item is not an object or object foesn't have needed property
+ */
+function validate(item, ndx) {
+  if (!item || typeof item !== 'object') {
+    throw new TypeError(`Item at index ${ndx} must be an object`);
+  }
+  const { fn, timer } = item;
+  if (typeof fn !== 'function') {
+    throw new TypeError(`Item at index ${ndx} has invalid "fn": expected function`);
+  }
+  if (typeof timer !== 'number' || !Number.isFinite(timer) || timer < 0 || timer > (2 ** 31 - 1)) {
+    throw new TypeError(
+      `Item at index ${ndx} has invalid "timer": expected number between 0 and ${2 ** 31 - 1}`
+    );
+  }
+}
 
 /**
  * @typedef {Object} IntervalConfig
@@ -17,20 +39,7 @@
 module.exports = list => {
   if (!Array.isArray(list)) throw new TypeError('"list" must be an array');
 
-  list.forEach((item, ndx) => {
-    if (!item || typeof item !== 'object') {
-      throw new TypeError(`Item at index ${ndx} must be an object`);
-    }
-    const { fn, timer } = item;
-    if (typeof fn !== 'function') {
-      throw new TypeError(`Item at index ${ndx} has invalid "fn": expected function`);
-    }
-    if (typeof timer !== 'number' || !Number.isFinite(timer) || timer < 0 || timer > (2 ** 31 - 1)) {
-      throw new TypeError(
-        `Item at index ${ndx} has invalid "timer": expected number between 0 and ${2 ** 31 - 1}`
-      );
-    }
-  });
+  list.forEach(validate);
 
   const intervals = list.map(({ fn, timer }) => setInterval(fn, timer));
 
