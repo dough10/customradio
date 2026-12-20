@@ -9,7 +9,7 @@ import { updateTexts } from "./updateTexts.js";
 import formatNumber from "./formatNumber.js";
 import msToHhMmSs from "../../../../src/util/msToHhMmSs.js";
 import post_options from "./post_options.js";
-
+import setIntervals from '../../../../src/util/intervals.js';
 
 function nextScheduledUpdate() {
   const now = new Date();
@@ -76,7 +76,7 @@ export default class UpdateUIManager {
   #history = [];
   #maxHistory;
 
-  #interval;
+  #intervals;
   constructor({
     updateCard, 
     progBar, 
@@ -389,7 +389,12 @@ export default class UpdateUIManager {
         throw new Error(`Failed adding ${type} listener for: ${el.id || el.className}`);
     }
 
-    this.#interval = setInterval(() => this.#keepTimeUpdated(), 1000);
+    this.#intervals = setIntervals([
+      {
+        fn: () => this.#keepTimeUpdated(),
+        timer: 1000
+      }
+    ]);
     
     this.#streams.connect('progress', '/progress', {
       onMessage: ev => this.#updateTaskProgress(ev),
@@ -403,7 +408,7 @@ export default class UpdateUIManager {
   }
 
   destroy() {
-    clearInterval(this.#interval);
+    this.#intervals.clearAll();
     this.#timeouts.clearAll();
     this.#streams.closeAll();
     this.#em.removeAll();
