@@ -13,8 +13,7 @@ const asyncHandler = require('../../util/asyncHandler.js');
  * @throws {Error} If play count increment fails
  */
 module.exports = asyncHandler(async (req, res) => {
-  const ip = req.ip;
-  if (ipBlacklisted(ip)) {
+  if (ipBlacklisted(req)) {
     res.json({ message: 'ip in blacklist' });
     return;
   }

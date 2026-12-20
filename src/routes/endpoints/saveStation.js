@@ -11,7 +11,7 @@ module.exports = asyncHandler(async (req, res) => {
   }
 
   const state = req.query.state === '1' ? 1 : 0;
-  const blackListed = ipBlacklisted(req.ip);
+  const blackListed = ipBlacklisted(req);
 
   if (state) {
     if (!blackListed) await stations.addToList(stationID);

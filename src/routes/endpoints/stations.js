@@ -49,7 +49,7 @@ module.exports = asyncHandler(async (req, res) => {
 
   const genreString = genres.join(',');
 
-  if (genreString && !ipBlacklisted(req.ip) && stationData.length) {
+  if (genreString && !ipBlacklisted(req) && stationData.length) {
     await stations.logGenres(genreString);
   }
   req.count = stationData.length;

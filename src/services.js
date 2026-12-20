@@ -23,6 +23,7 @@ const IcecastDBScraper = require('./util/IcecastDBScraper.js');
 
 const getRedisClient = require('./model/getRedisClient.js');
 const msToHhMmSs = require('./util/msToHhMmSs.js');
+const isAdmin = require('./util/isAdmin.js');
 
 const logUpdates = require('./util/logUpdates.js');
 const logScrape = require('./util/logScrape.js');
@@ -113,9 +114,15 @@ process.on("SIGTERM", shutdown);
 
 const uptime = _ => msToHhMmSs(Date.now() - started);
 
-const blacklist = process.env.BLACKLIST?.split(',') || [];
+const blacklist = new Set(
+  (process.env.BLACKLIST || '')
+    .split(',')
+    .map(ip => ip.trim())
+    .filter(Boolean)
+);
 
-const ipBlacklisted = ip => blacklist.includes(ip);
+const ipBlacklisted = ({ ip, user }) =>
+  isAdmin({ user }) || blacklist.has(ip);
 
 module.exports = {
   stations,
