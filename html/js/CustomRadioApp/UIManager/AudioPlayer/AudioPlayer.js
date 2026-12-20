@@ -2,6 +2,7 @@ import Toast from '../../Toast/Toast.js';
 import EventManager from '../../EventManager/EventManager.js';
 import Notifications from '../../Notifications/Notifications.js';
 import PlayReporter from './PlayReporter/PlayReporter.js';
+import TimeoutManager from '../../utils/TimeoutManager.js';
 
 import sleep from '../../utils/sleep.js';
 import debounce from '../../utils/debounce.js';
@@ -9,6 +10,7 @@ import { t } from '../../utils/i18n.js';
 import hapticFeedback from '../../utils/hapticFeedback.js';
 import selectors from '../../selectors.js';
 import isValidURL from '../../utils/URL.js';
+import { qs, qsAll } from '../../utils/querySelectors.js';
 
 const PAUSE_TIMER_DURATION = 10000;
 const VOLUME_DEBOUNCE_DURATION = 1000;
@@ -20,17 +22,35 @@ const PLAY_DEBOUNCE_DURATION = 100;
  * as well as managing UI elements for the audio tag
  */
 export default class AudioPlayer {
-  /** @type {Number} used to UI pause timeout (ui is hidden) */
+  /** 
+   * @type {Number} used to UI pause timeout (ui is hidden)
+   */
   pauseTimer = 0;
   
-  /** @type {String} page original title */
-  _OGTitle = document.title;
+  /** 
+   * @type {String} page original title
+   */
+  #OGTitle = document.title;
+
+  #em = new EventManager();
+
+  #timeouts = new TimeoutManager();
+
+  #notifications = null;
+
+  #bouncedToggle = debounce(this.#togglePlay, PLAY_DEBOUNCE_DURATION);
+
+  #saveVolume = debounce(value => localStorage.setItem('volume', value), VOLUME_DEBOUNCE_DURATION);
+
+  #reporter = null;
+  
+  $player = new Audio();
 
   constructor(notifications = null) {
-    this.$icon = document.querySelector(selectors.icon);
-    this.$playerElement = document.querySelector(selectors.player);
-    this.$name = document.querySelector(selectors.name);
-    this.$smallButton = document.querySelector(selectors.smallButton);
+    this.$icon = qs(selectors.icon);
+    this.$playerElement = qs(selectors.player);
+    this.$name = qs(selectors.name);
+    this.$smallButton = qs(selectors.smallButton);
 
     const required = [
       this.$icon,
@@ -43,18 +63,11 @@ export default class AudioPlayer {
       throw new Error("Initialization failed — missing DOM elements.");
     }
 
-    this._bindUtilityFunctions();
-
-    this.$player = new Audio();
-    this._bindPlayerEvents();
+    this.#bindPlayerEvents();
     
-    this._notifications = notifications || new Notifications();
-    this._em = new EventManager();
-    
-    this._bouncedToggle = debounce(this._togglePlay, PLAY_DEBOUNCE_DURATION);
-    this._saveVolume = debounce(value => localStorage.setItem('volume', value), VOLUME_DEBOUNCE_DURATION);
+    this.#notifications = notifications || new Notifications();
   
-    setTimeout(_ => this._offerResume(), 1000);
+    this.#timeouts.set('start-up', () => this.#offerResume(), 1000);
   }
 
   /**
@@ -64,7 +77,7 @@ export default class AudioPlayer {
    * @returns {HTMLElement|null}
    */
   get $currentPlayingElement() {
-    return document.querySelector(selectors.playingURL(this.$player.src));
+    return qs(selectors.playingURL(this.$player.src));
   }
   
   /**
@@ -75,11 +88,13 @@ export default class AudioPlayer {
    * 
    * @returns {Void}
    */
-  _offerResume() {
+  #offerResume() {
+    this.#timeouts.clear('start-up');
+
     const lastPlayed = localStorage.getItem('lastStation');
     if (!lastPlayed || !isValidURL(lastPlayed)) return;
 
-    const stationPlayButton = document.querySelector(selectors.lastPlayedURL(lastPlayed));
+    const stationPlayButton = qs(selectors.lastPlayedURL(lastPlayed));
     if (!stationPlayButton) return;
     
     const stationName = stationPlayButton.parentElement.dataset.name;
@@ -101,14 +116,14 @@ export default class AudioPlayer {
    * 
    * @returns {Boolean}
    */
-  _isInteractive(element) {
+  #isInteractive(element) {
     const _selectors = [
       selectors.filter,
       selectors.infoButton,
       selectors.add,
       selectors.downloadButton,
     ];
-    return _selectors.some(selector => document.querySelector(selector) === element);
+    return _selectors.some(selector => qs(selector) === element);
   }
 
   /**
@@ -119,13 +134,13 @@ export default class AudioPlayer {
    * 
    * @returns {void}
    */
-  _bindPlayerEvents() {
-    this.$player.onwaiting = this._onwaiting.bind(this);
-    this.$player.onplaying = this._onplaying.bind(this);
-    this.$player.onplay = this._onplay.bind(this);
-    this.$player.onpause = this._onpause.bind(this);
-    this.$player.ontimeupdate = this._ontimeupdate.bind(this);
-    this.$player.onerror = this._playingError.bind(this);
+  #bindPlayerEvents() {
+    this.$player.onwaiting = this.#onwaiting.bind(this);
+    this.$player.onplaying = this.#onplaying.bind(this);
+    this.$player.onplay = this.#onplay.bind(this);
+    this.$player.onpause = this.#onpause.bind(this);
+    this.$player.ontimeupdate = this.#ontimeupdate.bind(this);
+    this.$player.onerror = this.#playingError.bind(this);
   }
 
   /**
@@ -134,7 +149,7 @@ export default class AudioPlayer {
    * @private
    * @function
    */
-  _playingError() {
+  #playingError() {
     const code = this.$player.error?.code;
     const msg = {
       1: 'MEDIA_ERR_ABORTED',
@@ -146,24 +161,6 @@ export default class AudioPlayer {
   }
 
   /**
-   * binds utility functions to the class instance
-   * 
-   * @private
-   * @function
-   * 
-   * @returns {void}
-   */
-  _bindUtilityFunctions() {
-    this._handleOnline = this._handleOnline.bind(this);
-    this._handleOffline = this._handleOffline.bind(this);
-    this._clearPlaying = this._clearPlaying.bind(this);
-    this._togglePlay = this._togglePlay.bind(this);
-    this._scrollToStation = this._scrollToStation.bind(this);
-    this._setVolume = this._setVolume.bind(this);
-    this._onKeyPress = this._onKeyPress.bind(this);
-  }
-
-  /**
    * audio buffering callback
    * 
    * @private
@@ -171,10 +168,10 @@ export default class AudioPlayer {
    *  
    * @returns {void}
    */
-  _onwaiting() {
+  #onwaiting() {
     this.$icon.setAttribute('d', 'M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z');
     this.$icon.parentElement.classList.add('spin');
-    this._reporter?.pause();
+    this.#reporter?.pause();
   }
 
   /**
@@ -185,10 +182,10 @@ export default class AudioPlayer {
    *  
    * @returns {void}
    */
-  _onplaying() {
+  #onplaying() {
     this.$icon.parentElement.classList.remove('spin');
     this.$icon.setAttribute('d', 'M520-200v-560h240v560H520Zm-320 0v-560h240v560H200Zm400-80h80v-400h-80v400Zm-320 0h80v-400h-80v400Zm0-400v400-400Zm320 0v400-400Z');
-    this._reporter?.resume();
+    this.#reporter?.resume();
   }
 
   /**
@@ -199,13 +196,9 @@ export default class AudioPlayer {
    *  
    * @returns {void}
    */
-  _onplay() {
+  #onplay() {
     document.title = t('playing', this.$name.textContent);
-    if (this.pauseTimer) {
-      clearTimeout(this.pauseTimer);
-      this.pauseTimer = 0;
-    }
-    this._reporter?.resume();
+    this.#timeouts.clear('pause-timer');
   }
 
   /**
@@ -216,12 +209,12 @@ export default class AudioPlayer {
    *  
    * @returns {void}
    */
-  _onpause() {
-    document.title = this._OGTitle;
-    this.pauseTimer = setTimeout(this._clearPlaying, PAUSE_TIMER_DURATION);
+  #onpause() {
+    document.title = this.#OGTitle;
+    this.#timeouts.set('pause-timer', () => this.#clearPlaying(), PAUSE_TIMER_DURATION);
     this.$icon.parentElement.classList.remove('spin');
     this.$icon.setAttribute('d', 'M320-200v-560l440 280-440 280Zm80-280Zm0 134 210-134-210-134v268Z');
-    this._reporter?.pause();
+    this.#reporter?.pause();
   }
 
   /**
@@ -234,7 +227,7 @@ export default class AudioPlayer {
    * 
    * @returns {void} 
    */
-  _ontimeupdate() {
+  #ontimeupdate() {
     !this.$playerElement?.hasAttribute('playing') ? this.$playerElement?.toggleAttribute('playing') : null;
  
     const currentPlayingElement = this.$currentPlayingElement;
@@ -243,7 +236,7 @@ export default class AudioPlayer {
     if (currentPlayingElement && currentPlayingElement.hasAttribute('playing')) return;
     
     // unmark last stream
-    const last = document.querySelector(selectors.playingStation);
+    const last = qs(selectors.playingStation);
     if (last) last.removeAttribute('playing');
     
     // playback stopped
@@ -260,7 +253,7 @@ export default class AudioPlayer {
    * 
    * @returns {void}
    */
-  _scrollToStation() {
+  #scrollToStation() {
     const currentPlayingElement = this.$currentPlayingElement;
     if (!currentPlayingElement) return;
     currentPlayingElement.scrollIntoView({
@@ -280,7 +273,7 @@ export default class AudioPlayer {
    * 
    * @returns {Boolean} 
    */
-  async _canChangeVol() {
+  async #canChangeVol() {
     const initialVolume = this.$player.volume;
     this.$player.volume = 0.1;
     await sleep(100);
@@ -297,18 +290,17 @@ export default class AudioPlayer {
    * 
    * @returns {void}
    */
-  _setVolumeSlider() {
-    const slider = document.querySelector(selectors.volumeSlider);
+  #setVolumeSliderPosition() {
+    const slider = qs(selectors.volumeSlider);
     slider.value = localStorage.getItem('volume') ?? 100;
     this.$player.volume = slider.value / 100;
-    this._em.add(slider, EventManager.types.input, this._setVolume, true);
   }
 
   /**
    * hides volume slider when user is on mobile device
    */
-  _hideVolumeSlider() {
-    const volumeElement = document.querySelector(selectors.volume);
+  #hideVolumeSlider() {
+    const volumeElement = qs(selectors.volume);
     volumeElement.style.display = 'none';
   }
 
@@ -320,10 +312,10 @@ export default class AudioPlayer {
    * 
    * @param {Event} ev 
    */
-  _setVolume(ev) {
+  #setVolume(ev) {
     const slider = ev.target;
     this.$player.volume = slider.value / 100;
-    this._saveVolume(slider.value);
+    this.#saveVolume(slider.value);
   }
 
   /**
@@ -334,7 +326,7 @@ export default class AudioPlayer {
    * 
    * @returns {void}
    */
-  _togglePlay() {
+  #togglePlay() {
     hapticFeedback();
     this.$player.paused ? this.$player.play() : this.$player.pause();
   }
@@ -363,7 +355,8 @@ export default class AudioPlayer {
    * //   ],
    * // }
    */
-  _metadata({ name, bitrate }) {
+  #metadata({ name, bitrate }) {
+    console.count('metadata created');
     return {
       title: `${name} - ${bitrate === 0 ? '???' : bitrate}kbps`,
       artist: location.host,
@@ -393,11 +386,11 @@ export default class AudioPlayer {
    * @param {String} station.name - The name of the station.
    * @param {Number} station.bitrate - The bitrate of the station.
    */
-  _updateMediaSession(station) {
+  #updateMediaSession(station) {
     if (!('mediaSession' in navigator)) return;
 
     // Set media metadata
-    navigator.mediaSession.metadata = new MediaMetadata(this._metadata(station));
+    navigator.mediaSession.metadata = new MediaMetadata(this.#metadata(station));
 
     // Set media session action handlers
     navigator.mediaSession.setActionHandler('play', () => this.$player.play());
@@ -427,25 +420,25 @@ export default class AudioPlayer {
     
     document.title = t('playing', name);
     this.$name.textContent = name;
-    document.querySelector(selectors.bitrate).textContent = `${bitrate === 0 ? '???' : bitrate}kbps`;
+    qs(selectors.bitrate).textContent = `${bitrate === 0 ? '???' : bitrate}kbps`;
 
-    !this.$playerElement.hasAttribute('playing') ? this.$playerElement.toggleAttribute('playing') : null;
+    if (!this.$playerElement.hasAttribute('playing')) this.$playerElement.toggleAttribute('playing');
 
     this.$player.dataset.id = id;
     this.$player.src = url;
     this.$player.load();
     this.$player.play();
 
-    this._updateMediaSession({ name, bitrate });
+    this.#updateMediaSession({ name, bitrate });
 
     localStorage.setItem('lastStation', url);
 
-    if (this._reporter) this._reporter.destroy();
-    this._reporter = new PlayReporter(id);
+    if (this.#reporter) this.#reporter.destroy();
+    this.#reporter = new PlayReporter(id);
 
-    if (!this._notifications) return;
-    this._notifications.requestPermission();
-    this._notifications.nowPlaying(name);
+    if (!this.#notifications) return;
+    this.#notifications.requestPermission();
+    this.#notifications.nowPlaying(name);
   }
 
   /**
@@ -456,12 +449,12 @@ export default class AudioPlayer {
    * 
    * @returns {void}
    */
-  _clearPlaying() {
+  #clearPlaying() {
     this.$playerElement.removeAttribute('playing');
-    const allStations = document.querySelectorAll(selectors.stations);
+    const allStations = qsAll(selectors.stations);
     allStations.forEach(el => el.removeAttribute('playing'));
     this.currentPlayingElement = null;
-    if (this._reporter) this._reporter.playStopped();
+    if (this.#reporter) this.#reporter.playStopped();
     localStorage.removeItem('lastStation');
   }
 
@@ -473,7 +466,7 @@ export default class AudioPlayer {
    * 
    * @returns {void}
    */
-  _handleOffline() {
+  #handleOffline() {
     if (!this.$playerElement.hasAttribute('playing')) return;
     new Toast(t('offline'), 1.5);
   }
@@ -486,7 +479,7 @@ export default class AudioPlayer {
    * 
    * @returns {void}
    */
-  _handleOnline() {
+  #handleOnline() {
     if (!this.$playerElement.hasAttribute('playing')) return;
     new Toast(t('online'), 1.5);
     this.$player.src = this.$player.src;
@@ -502,14 +495,14 @@ export default class AudioPlayer {
    * 
    * @param {Event} ev 
    */
-  _onKeyPress(ev) {
-    if (this._isInteractive(document.activeElement)) return;
-    const dialogs = Array.from(document.querySelectorAll('dialog'));
+  #onKeyPress(ev) {
+    if (this.#isInteractive(document.activeElement)) return;
+    const dialogs = Array.from(qsAll('dialog'));
     if (dialogs.some(dialog => dialog.open)) return;
     switch (ev.code) {
       case 'Space': 
         ev.preventDefault();
-        if (this.$player.src) this._bouncedToggle();
+        if (this.$player.src) this.#bouncedToggle();
         break;
     }
   }
@@ -521,9 +514,11 @@ export default class AudioPlayer {
    * @function
    */
   destroy() {
-    this._em.removeAll();
+    this.#em.removeAll();
 
-    this._reporter?.destroy();
+    this.#reporter?.destroy();
+
+    this.#timeouts.clearAll();
     
     if ('mediaSession' in navigator) {
       navigator.mediaSession.setActionHandler('play', null);
@@ -538,16 +533,44 @@ export default class AudioPlayer {
    * @function
    */
   async init() {
-    document.querySelector('body').append(this.$player);
+    qs('body').append(this.$player);
     
-    this._notMobile = await this._canChangeVol();
-    
-    this._notMobile ? this._setVolumeSlider() : this._hideVolumeSlider();
+    (await this.#canChangeVol()) ? this.#setVolumeSliderPosition() : this.#hideVolumeSlider();
 
-    this._em.add(window, EventManager.types.offline, this._handleOffline);
-    this._em.add(window, EventManager.types.online, this._handleOnline);
-    this._em.add(window, EventManager.types.keypress, this._onKeyPress);
-    this._em.add(this.$name, EventManager.types.click, this._scrollToStation);
-    this._em.add(this.$smallButton, EventManager.types.click, this._togglePlay);
+    const listeners = [
+      {
+        el: window, 
+        type: EventManager.types.offline, 
+        fn: () => this.#handleOffline()
+      }, {
+        el: window, 
+        type: EventManager.types.online, 
+        fn: () => this.#handleOnline()
+      }, {
+        el: window, 
+        type: EventManager.types.keypress, 
+        fn: (ev) => this.#onKeyPress(ev)
+      }, {
+        el: this.$name, 
+        type: EventManager.types.click, 
+        fn: ev => this.#scrollToStation(ev)
+      }, {
+        el: this.$smallButton, 
+        type: EventManager.types.click, 
+        fn: () => this.#togglePlay()
+      }, {
+        el: qs(selectors.volumeSlider),
+        type: EventManager.types.input,
+        fn: ev => this.#setVolume(ev),
+        options: { 
+          passive: true
+        }
+      }
+    ];
+
+    for (const { el, type, fn, options } of listeners) {
+      if (this.#em.add(el, type, fn, options) < 0) 
+        throw new Error(`Failed adding ${type} listener for: ${el.id || el.className}`);
+    }
   }
 }
