@@ -1,4 +1,4 @@
-const { stations, blacklist } = require('../../services.js');
+const { stations, ipBlacklisted } = require('../../services.js');
 const asyncHandler = require('../../util/asyncHandler.js');
 
 /**
@@ -14,7 +14,7 @@ const asyncHandler = require('../../util/asyncHandler.js');
  */
 module.exports = asyncHandler(async (req, res) => {
   const ip = req.ip;
-  if (blacklist.includes(ip)) {
+  if (ipBlacklisted(ip)) {
     res.json({ message: 'ip in blacklist' });
     return;
   }
@@ -25,7 +25,7 @@ module.exports = asyncHandler(async (req, res) => {
     return;
   }
 
-
+  console.count(id);
   await stations.incrementPlayMinutes(id);
   res.status(204).send();
 });

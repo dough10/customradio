@@ -115,6 +115,8 @@ const uptime = _ => msToHhMmSs(Date.now() - started);
 
 const blacklist = process.env.BLACKLIST?.split(',') || [];
 
+const ipBlacklisted = ip => blacklist.includes(ip);
+
 module.exports = {
   stations,
   userData,
@@ -127,6 +129,6 @@ module.exports = {
   workos,
   updater,
   scraper,
-  blacklist,
+  ipBlacklisted,
   uptime
 };
