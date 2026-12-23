@@ -30,6 +30,7 @@
     "express-session": "^1.19.0",
     "express-validator": "^7.3.2",
     "helmet": "^8.3.0",
+    "jose": "^6.3.1",
     "mongodb": "^7.7.0",
     "node-schedule": "^2.1.2",
     "on-finished": "^2.4.2",
@@ -37,8 +38,8 @@
     "pug": "^3.0.4",
     "redis": "^6.3.0",
     "sqlite3": "^6.0.1",
-    "undici": "^8.10.0",
     "ua-parser-js": "^2.0.10",
+    "undici": "^8.10.0",
     "xml2js": "^0.6.2"
   },
   "devDependencies": {
