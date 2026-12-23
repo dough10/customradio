@@ -1,5 +1,4 @@
 const { logger, workos } = require('../../services.js');
-
 const { injectSecrets } = require('../../config/secrets.js');
 
 injectSecrets([
@@ -30,19 +29,33 @@ module.exports = async (req, res, next) => {
       cookiePassword: process.env.COOKIE_SECRET,
     });
 
-    const { authenticated, user } = await session.authenticate();
+    const { authenticated, user, role, roles, permissions, organizationId } = await session.authenticate();
 
     if (!authenticated || !user) {
       res.clearCookie(COOKIE_NAME);
       return next();
     }
-    req.session.user = user;
-    req.user = user;
 
-    const { sealedSession } = await session.refresh();
+    let userWithRole = {
+      ...user,
+      role: role || null,
+      roles: roles || [],
+      permissions: permissions || [],
+      organizationId: organizationId || null,
+    };
 
-    if (sealedSession) {
-      res.cookie(COOKIE_NAME, sealedSession, {
+    const refreshResult = await session.refresh();
+
+    if (refreshResult.authenticated && refreshResult.sealedSession) {
+      userWithRole = {
+        ...refreshResult.user,
+        role: refreshResult.role || null,
+        roles: refreshResult.roles || [],
+        permissions: refreshResult.permissions || [],
+        organizationId: refreshResult.organizationId || null,
+      };
+
+      res.cookie(COOKIE_NAME, refreshResult.sealedSession, {
         path: '/',
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
@@ -50,6 +63,9 @@ module.exports = async (req, res, next) => {
         maxAge: THIRTY_DAYS,
       });
     }
+
+    req.session.user = userWithRole;
+    req.user = userWithRole;
 
   } catch (err) {
     res.clearCookie(COOKIE_NAME);

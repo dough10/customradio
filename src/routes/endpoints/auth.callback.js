@@ -1,5 +1,6 @@
 const {workos, userData, logger} = require('./../../services.js');
 const asyncHandler = require('../../util/asyncHandler.js');
+const { decodeJwt } = require('jose');
 
 const THIRTY_DAYS = 1000 * 60 * 60 * 24 * 30;
 
@@ -8,7 +9,7 @@ module.exports = asyncHandler(async (req, res) => {
   if (!code) {
     return res.status(400).send('Missing code');
   }
-  const { user, sealedSession } = await workos.userManagement.authenticateWithCode({
+  const { user, accessToken, sealedSession } = await workos.userManagement.authenticateWithCode({
     clientId: process.env.WORKOS_CLIENT_ID,
     code,
     session: {
@@ -19,13 +20,21 @@ module.exports = asyncHandler(async (req, res) => {
   if (!user.emailVerified) {
     return res.status(401).send('User must verify email');
   }
+  const claims = decodeJwt(accessToken);
+  const userWithRole = {
+    ...user,
+    role: claims.role || null,
+    roles: claims.roles || [],
+    permissions: claims.permissions || [],
+    organizationId: claims.org_id || null,
+  };
   try {
-    await userData.logUser(user);
-    req.session.user = user;
+    await userData.logUser(userWithRole);
   } catch (err) {
     logger.error(`Failed to persist ${user.id}: ${err}`);
     throw err;
   }
+  req.session.user = userWithRole;
   res.cookie('wos-session', sealedSession, {
     path: '/',
     httpOnly: true,
