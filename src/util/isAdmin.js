@@ -1,5 +1,4 @@
-module.exports = ({ user }) => {
-  const adminID = process.env.ADMIN_ID;
-  if (!adminID || !user) return false;
-  return adminID === user.id;
+module.exports = ({ user } = {}) => {
+  if (!user) return false;
+  return user.role === 'admin' || Boolean(user.roles?.includes('admin'));
 };
