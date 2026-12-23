@@ -157,14 +157,16 @@ class MongoBase {
    * @private
    */
   async #ensureIndexes() {
-    const indexPromises = [];
-    for (const item of this.indexPlan) {
-      if (!item.collection) continue;
+    const indexPromises = this.indexPlan.flatMap(item => {
+      if (!item.collection) return [];
+
       const col = this.getCollection(item.collection);
-      for (const idx of item.indexes) {
-        indexPromises.push(col.createIndex(idx.spec, idx.options));
-      }
-    }
+
+      return item.indexes.map(idx =>
+        col.createIndex(idx.spec, idx.options)
+      );
+    });
+
     await Promise.all(indexPromises);
   }
 
