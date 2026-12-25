@@ -121,7 +121,7 @@ const blacklist = new Set(
     .filter(Boolean)
 );
 
-const ipBlacklisted = ({ ip, user }) =>
+const isBlacklisted = ({ ip, user }) =>
   isAdmin({ user }) || blacklist.has(ip);
 
 module.exports = {
@@ -136,6 +136,6 @@ module.exports = {
   workos,
   updater,
   scraper,
-  ipBlacklisted,
+  isBlacklisted,
   uptime
 };
