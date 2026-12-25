@@ -27,5 +27,6 @@ export const en = {
   resume: 'Resume',
   markConfirmation: stationName => `Mark "${stationName}" as a duplicate?`,
   yes: 'yes',
-  no: 'no'
+  no: 'no',
+  delAcc: 'Are you sure? will delete account and favorited stations.'
 };
