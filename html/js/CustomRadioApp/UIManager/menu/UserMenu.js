@@ -6,7 +6,9 @@ import ConfirmationDialog from '../dialogs/ConfirmationDialog.js';
 import sleep from '../../utils/sleep.js';
 import raf from '../../utils/raf.js';
 import post_options from '../../utils/post_options.js';
+import txtDownloadUrl from '../../utils/txtDownloadUrl.js';
 import { qs, qsAll } from '../../utils/querySelectors.js';
+import { t } from '../../utils/i18n.js';
 
 const NAMESPACE = {
   backdropClick: 'backdrop-click',
@@ -121,8 +123,8 @@ export default class UserMenu {
   #firstname;
   #lastname;
   #shareInput;
-  #dupDialog;
   #userMenu;
+  #dupDialog;
 
   constructor({
     userMenuButton,
@@ -150,19 +152,18 @@ export default class UserMenu {
       lastname
     ];
 
-    if (required.some(el => !el)) {
-      throw new Error("Initialization failed — missing Menu DOM elements.");
+    if (required.some(el => !(el instanceof HTMLElement))) {
+      throw new Error('Initialization failed — missing Menu DOM elements.');
     }
 
     this.#userMenu = userMenu;
-    this.#shareButton = shareButton;
     this.#userMenuButton = userMenuButton;
     this.#userAvatar = userAvatar;
     this.#firstname = firstname;
     this.#lastname = lastname;
-    this.#shareInput = shareInput;
 
-    this.#dupDialog = new DupDialog('#duplicates');
+    this.#shareButton = shareButton;
+    this.#shareInput = shareInput;
 
     const buttons = [
       {
@@ -195,7 +196,7 @@ export default class UserMenu {
       }, {
         el: deleteAcc,
         fn: _ => new ConfirmationDialog(
-          'Are you sure? will delete account and favorited stations.',
+          t('delAcc'),
           () => redirectPost('/user/delete')
         )
       }
@@ -206,15 +207,21 @@ export default class UserMenu {
       fn: () => this.close()
     }));
 
-    for (const { el, fn } of [...buttons, ...menuButtons]) {
-      if (!el) continue;
-      this.#em.add(el, EventManager.types.click, fn, true, NAMESPACE.menuButton);
-    }
-
     try {
+      if (qs('#duplicates')) this.#dupDialog = new DupDialog('#duplicates');
+
+      for (const { el, fn } of [...buttons, ...menuButtons]) {
+        if (!el) continue;
+        if (this.#em.add(el, EventManager.types.click, fn, true, NAMESPACE.menuButton) < 0) {
+          throw new Error(`Failed registering click event`);
+        }
+      }
       this.loadUser(window.user);
-    } catch(e) {
-      throw new Error(`Failed to load inital user data: ${e}`);
+    } catch(err) {
+      this.destroy();
+      throw new Error('UserMenu initialization failed', {
+        cause: err,
+      });
     }
   }
 
@@ -235,7 +242,7 @@ export default class UserMenu {
   }
 
   #openDuplicates() {
-    this.#dupDialog.open();
+    this.#dupDialog?.open();
   }
 
   loadShareButton() {
@@ -294,6 +301,6 @@ export default class UserMenu {
 
   destroy() {
     this.#em.removeAll();
-    this.#dupDialog.destroy();
+    this.#dupDialog?.destroy();
   }
 }
