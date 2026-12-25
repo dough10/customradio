@@ -1,5 +1,8 @@
 {
   "Current": [
+    ""
+  ], 
+  "1.14.7": [
     "self service account delete option from user menu (no going back, removes all rows from database)",
     "better user data sync between this backend and workos data"
   ], 
