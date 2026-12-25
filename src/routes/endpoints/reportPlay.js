@@ -1,4 +1,4 @@
-const { stations, ipBlacklisted } = require('../../services.js');
+const { stations, isBlacklisted } = require('../../services.js');
 const asyncHandler = require('../../util/asyncHandler.js');
 
 /**
@@ -13,7 +13,7 @@ const asyncHandler = require('../../util/asyncHandler.js');
  * @throws {Error} If play count increment fails
  */
 module.exports = asyncHandler(async (req, res) => {
-  if (ipBlacklisted(req)) {
+  if (isBlacklisted(req)) {
     res.json({ message: 'ip in blacklist' });
     return;
   }

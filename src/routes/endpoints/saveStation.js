@@ -1,4 +1,4 @@
-const { stations, userData, ipBlacklisted } = require('../../services.js');
+const { stations, userData, isBlacklisted } = require('../../services.js');
 const asyncHandler = require('../../util/asyncHandler.js');
 
 module.exports = asyncHandler(async (req, res) => {
@@ -11,7 +11,7 @@ module.exports = asyncHandler(async (req, res) => {
   }
 
   const state = req.query.state === '1' ? 1 : 0;
-  const blackListed = ipBlacklisted(req);
+  const blackListed = isBlacklisted(req);
 
   if (state) {
     if (!blackListed) await stations.addToList(stationID);

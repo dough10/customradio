@@ -10,11 +10,12 @@ const crypto = require("crypto");
 const cookieParser = require("cookie-parser");
 const { performance } = require("perf_hooks");
 const onFinished = require("on-finished");
+const { isBlacklisted } = require('../services.js');
 
 const { logger, redisClient, mongo } = require("../services.js");
 const { injectSecrets } = require("../config/secrets.js");
 const { setLanguage } = require("../util/i18n.js");
-const { isBadActor, badActor } = require("../util/badActors.js");
+const { isBadActor } = require("../util/badActors.js");
 
 const logRequest = require('../util/logRequest.js');
 
@@ -146,6 +147,7 @@ module.exports = (app, httpRequestCounter) => {
    * LOGGING
    */
   app.use((req, res, next) => {
+    if (isBlacklisted(req)) return next();
     if (req.path === '/metrics') return next();
     const start = performance.now();
     onFinished(res, async (err, res) => {

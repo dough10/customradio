@@ -1,6 +1,6 @@
 const { validationResult } = require('express-validator');
 
-const { stations, logger, ipBlacklisted } = require('../../services.js');
+const { stations, logger, isBlacklisted } = require('../../services.js');
 const asyncHandler = require('../../util/asyncHandler.js');
 
 /**
@@ -49,7 +49,7 @@ module.exports = asyncHandler(async (req, res) => {
 
   const genreString = genres.join(',');
 
-  if (genreString && !ipBlacklisted(req) && stationData.length) {
+  if (genreString && !isBlacklisted(req) && stationData.length) {
     await stations.logGenres(genreString);
   }
   req.count = stationData.length;
