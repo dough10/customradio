@@ -1,6 +1,7 @@
 import AudioPlayer from './AudioPlayer/AudioPlayer.js';
 import CollapsingHeader from './CollapsingHeader/CollapsingHeader.js';
 import EventManager from '../EventManager/EventManager.js';
+import UserMenu from './menu/UserMenu.js';
 // import Toast from '../Toast/Toast.js';
 
 import { initDialogInteractions, destroyDialogInteractions } from './dialogs/dialog.js';
@@ -14,7 +15,7 @@ import selectors from '../selectors.js';
 
 import showActiveAlerts from '../Alerts/alertHelpers.js';
 
-import userMenu from './menu/menu.js';
+// import userMenu from './menu/menu.js';
 import { qs, qsAll } from '../utils/querySelectors.js';
 
 
@@ -33,6 +34,25 @@ export default class UIManager {
       input: qs(selectors.formGroup),
       login: qs(selectors.userMenuButton),
       info: qs(selectors.infoButton)
+    });
+
+    this._userMenu = new UserMenu({
+      userMenu: qs(selectors.userMenu),
+      userMenuButton: qs(selectors.userMenuButton),
+      loginButton: qs(selectors.login),
+      logoutButton: qs(selectors.logout),
+      signupButton: qs(selectors.signup),
+      addAlertButton: qs(selectors.addAlertBtn),
+      dupButton: qs(selectors.dupButton),
+      updateButton: qs(selectors.updateButton),
+      scrapeButton: qs(selectors.scrape),
+      shareButton: qs(selectors.sharelink),
+      dashboardButton: qs(selectors.dashboard),
+      deleteAcc: qs('button[title="delete"]'),
+      userAvatar: qs(selectors.userAvatar),
+      firstname: qs(selectors.firstname),
+      lastname: qs(selectors.lastname),
+      shareInput: qs(selectors.shareInput)
     });
 
     this.$toTop = qs(this._selectors.toTop);
@@ -58,8 +78,6 @@ export default class UIManager {
       throw new Error("Initialization failed — missing DOM elements.");
     }
 
-    userMenu.loadUser(window.user);
-
     showActiveAlerts();
   }
 
@@ -83,10 +101,6 @@ export default class UIManager {
         el: this.$toggleSelected,
         event: EventManager.types.click,
         handler: _ => this.toggleSelectedVisibility()
-      }, {
-        el: this.$userMenuButton,
-        event: EventManager.types.click,
-        handler: ev => userMenu.open(ev)
       }, {
         el: this.$filter,
         event: EventManager.types.change,
@@ -116,10 +130,6 @@ export default class UIManager {
     for (const { el, event, handler } of listeners) {
       if (el) this._em.add(el, event, handler);
     }
-
-    qsAll('.menu-button').forEach(btn => {
-      this._em.add(btn, EventManager.types.click, _ => userMenu.close());
-    });
   }
 
   /**
@@ -134,6 +144,7 @@ export default class UIManager {
     destroyDialogInteractions();
     this._player.destroy();
     this._header.destroy();
+    this._userMenu.destroy();
     this._em.removeAll();
     console.log('UIManager: listeners removed');
   }
@@ -186,7 +197,7 @@ export default class UIManager {
    * @return {void}
    */
   loadShareButton() {
-    userMenu.loadShareButton();
+    this._userMenu.loadShareButton();
   }
 
   /**
